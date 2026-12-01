@@ -13,7 +13,7 @@ import {
   DownloadIcon,
   BriefcaseIcon,
 } from "@/components/Icons";
-import { formatINR, exportToCSV } from "@/lib/utils";
+import { formatINR, exportToCSV, getCurrentMonthRange } from "@/lib/utils";
 
 interface AgentSummary {
   agentId: string;
@@ -64,8 +64,10 @@ export default function ManagerPage() {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Filters
-  const [selectedDate, setSelectedDate] = useState<string>("");
+  // Filters (defaults to current calendar month until manual filter/search)
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+  const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"leads" | "disbursed" | "agents" | "followups">("leads");
@@ -100,6 +102,9 @@ export default function ManagerPage() {
           router.push("/login");
           return;
         }
+        const { start, end } = getCurrentMonthRange();
+        setStartDate(start);
+        setEndDate(end);
         setCurrentUser(data.user);
       } catch (err) {
         console.error(err);
@@ -134,7 +139,12 @@ export default function ManagerPage() {
     async function load() {
       try {
         const params = new URLSearchParams();
-        if (selectedDate) params.append("date", selectedDate);
+        const isSearchingAll = Boolean(searchQuery.trim()) && !isManualDateFilter;
+
+        if (!isSearchingAll) {
+          if (startDate) params.append("startDate", startDate);
+          if (endDate) params.append("endDate", endDate);
+        }
         if (selectedAgentId) params.append("agentId", selectedAgentId);
         if (searchQuery.trim()) params.append("search", searchQuery.trim());
         if (activeTab === "followups") params.append("followUpOnly", "true");
@@ -164,7 +174,31 @@ export default function ManagerPage() {
     return () => {
       active = false;
     };
-  }, [currentUser, selectedDate, selectedAgentId, searchQuery, activeTab, refreshTrigger]);
+  }, [currentUser, startDate, endDate, isManualDateFilter, selectedAgentId, searchQuery, activeTab, refreshTrigger]);
+
+  const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
+    const today = todayDate || new Date().toISOString().split("T")[0];
+    if (preset === "today") {
+      setIsManualDateFilter(true);
+      setStartDate(today);
+      setEndDate(today);
+    } else if (preset === "7days") {
+      setIsManualDateFilter(true);
+      const d = new Date();
+      d.setDate(d.getDate() - 7);
+      setStartDate(d.toISOString().split("T")[0]);
+      setEndDate(today);
+    } else if (preset === "month") {
+      setIsManualDateFilter(false);
+      const { start, end } = getCurrentMonthRange();
+      setStartDate(start);
+      setEndDate(end);
+    } else if (preset === "all") {
+      setIsManualDateFilter(true);
+      setStartDate("");
+      setEndDate("");
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,7 +226,8 @@ export default function ManagerPage() {
       Remarks: l.remarks || "",
     }));
 
-    exportToCSV(exportData, `team-eod-report-${selectedDate || todayDate || "all"}.csv`);
+    const rangeLabel = startDate && endDate ? `${startDate}_to_${endDate}` : startDate || todayDate || "all";
+    exportToCSV(exportData, `team-eod-report-${rangeLabel}.csv`);
   };
 
   const getStatusBadge = (lead: LeadRecord) => {
@@ -246,6 +281,11 @@ export default function ManagerPage() {
       </span>
     );
   };
+
+  const currentMonthRange = getCurrentMonthRange();
+  const isCurrentMonthActive =
+    startDate === currentMonthRange.start && endDate === currentMonthRange.end;
+  const isSearchingAllByDefault = Boolean(searchQuery.trim()) && !isManualDateFilter;
 
   if (!currentUser) {
     return (
@@ -352,112 +392,187 @@ export default function ManagerPage() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 mb-6 p-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 lg:pb-0">
-              <button
-                onClick={() => setActiveTab("leads")}
-                className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition ${
-                  activeTab === "leads"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                All Team Leads ({summary.totalLeads})
-              </button>
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 mb-6 p-4 sm:p-5">
+          <div className="flex flex-col gap-4">
+            {/* Row 1: Tabs + Agent + Search */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+                <button
+                  onClick={() => setActiveTab("leads")}
+                  className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition ${
+                    activeTab === "leads"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  All Team Leads ({summary.totalLeads})
+                </button>
 
-              <button
-                onClick={() => setActiveTab("disbursed")}
-                className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
-                  activeTab === "disbursed"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <CheckCircleIcon className="w-4 h-4" />
-                Disbursals ({summary.totalDisbursed})
-              </button>
+                <button
+                  onClick={() => setActiveTab("disbursed")}
+                  className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
+                    activeTab === "disbursed"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  <CheckCircleIcon className="w-4 h-4" />
+                  Disbursals ({summary.totalDisbursed})
+                </button>
 
-              <button
-                onClick={() => setActiveTab("agents")}
-                className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
-                  activeTab === "agents"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <BriefcaseIcon className="w-4 h-4" />
-                Agent Performance
-              </button>
+                <button
+                  onClick={() => setActiveTab("agents")}
+                  className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
+                    activeTab === "agents"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  <BriefcaseIcon className="w-4 h-4" />
+                  Agent Performance
+                </button>
 
-              <button
-                onClick={() => setActiveTab("followups")}
-                className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
-                  activeTab === "followups"
-                    ? "bg-amber-600 text-white shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <ClockIcon className="w-4 h-4" />
-                Follow-ups Queue
-              </button>
+                <button
+                  onClick={() => setActiveTab("followups")}
+                  className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
+                    activeTab === "followups"
+                      ? "bg-amber-600 text-white shadow-xs"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  <ClockIcon className="w-4 h-4" />
+                  Follow-ups Queue
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-gray-500">Agent:</span>
+                  <select
+                    value={selectedAgentId}
+                    onChange={(e) => setSelectedAgentId(e.target.value)}
+                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                  >
+                    <option value="">All Team Agents</option>
+                    {teamAgents.map((ag) => (
+                      <option key={ag.id} value={ag.id}>
+                        {ag.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Search client, company..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-48 px-3 py-1.5 pl-8 border border-gray-300 rounded-lg text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <SearchIcon className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition"
+                  >
+                    Filter
+                  </button>
+                </form>
+              </div>
             </div>
 
-            {/* Filter Inputs */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-gray-500">Date:</span>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {selectedDate && (
-                  <button
-                    onClick={() => setSelectedDate("")}
-                    className="text-xs text-blue-600 hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
+            {/* Row 2: Date Range Filter (From Date -> To Date) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <CalendarIcon className="w-4 h-4 text-blue-600" />
+                  Date Range:
+                </span>
 
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-gray-500">Agent:</span>
-                <select
-                  value={selectedAgentId}
-                  onChange={(e) => setSelectedAgentId(e.target.value)}
-                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                >
-                  <option value="">All Team Agents</option>
-                  {teamAgents.map((ag) => (
-                    <option key={ag.id} value={ag.id}>
-                      {ag.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-                <div className="relative">
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1.5 rounded-xl">
+                  <span className="text-[11px] font-semibold text-gray-500 pl-1">From:</span>
                   <input
-                    type="text"
-                    placeholder="Search client, company..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-48 px-3 py-1.5 pl-8 border border-gray-300 rounded-lg text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => {
+                      setIsManualDateFilter(true);
+                      setStartDate(e.target.value);
+                    }}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-xs font-semibold text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
-                  <SearchIcon className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <span className="text-[11px] font-semibold text-gray-500 px-1">To:</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => {
+                      setIsManualDateFilter(true);
+                      setEndDate(e.target.value);
+                    }}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-xs font-semibold text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
                 </div>
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition"
-                >
-                  Filter
-                </button>
-              </form>
+
+                {/* Quick Presets */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => applyPresetRange("today")}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                      startDate === todayDate && endDate === todayDate
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPresetRange("7days")}
+                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition"
+                  >
+                    Last 7 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPresetRange("month")}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                      isCurrentMonthActive && !isSearchingAllByDefault
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200"
+                    }`}
+                  >
+                    This Month
+                  </button>
+                  {(startDate || endDate) && (
+                    <button
+                      type="button"
+                      onClick={() => applyPresetRange("all")}
+                      className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition"
+                    >
+                      Clear Range
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isSearchingAllByDefault ? (
+                <div className="text-xs text-amber-800 bg-amber-50 font-semibold px-3 py-1 rounded-lg border border-amber-200">
+                  Searching across all dates for &quot;{searchQuery.trim()}&quot;
+                </div>
+              ) : (startDate || endDate) ? (
+                <div className="text-xs text-blue-700 bg-blue-50 font-semibold px-3 py-1 rounded-lg border border-blue-100 flex items-center gap-1.5">
+                  <span>{isCurrentMonthActive ? "Current Calendar Month:" : "Filtered Range:"}</span>
+                  <span className="font-extrabold">{startDate || "Start"}</span>
+                  <span>➔</span>
+                  <span className="font-extrabold">{endDate || "End"}</span>
+                </div>
+              ) : (
+                <div className="text-xs text-gray-600 bg-gray-100 font-semibold px-3 py-1 rounded-lg">
+                  Showing All Dates
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -467,7 +582,13 @@ export default function ManagerPage() {
           <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 overflow-hidden">
             <div className="p-4 border-b border-gray-100">
               <h2 className="text-base font-bold text-gray-900">
-                Agent-wise Performance Breakdown ({selectedDate || "All Time"})
+                Agent-wise Performance Breakdown (
+                {isSearchingAllByDefault
+                  ? "All Dates - Search"
+                  : startDate && endDate
+                  ? `${startDate} ➔ ${endDate}`
+                  : startDate || "All Time"}
+                )
               </h2>
             </div>
             <div className="overflow-x-auto">

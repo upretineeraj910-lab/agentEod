@@ -46,11 +46,22 @@ interface UserSession {
   role: "admin" | "manager" | "agent";
 }
 
+function getCurrentMonthRange(): { start: string; end: string } {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+  return {
+    start: `${year}-${month}-01`,
+    end: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
 export default function AgentPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<"today" | "disbursed" | "followups" | "history">("today");
+  const [activeTab, setActiveTab] = useState<"today" | "disbursed" | "followups" | "history">("history");
 
   const [leads, setLeads] = useState<LeadItem[]>([]);
   const [todayDate, setTodayDate] = useState<string>("");
@@ -63,9 +74,10 @@ export default function AgentPage() {
     todayFollowUps: 0,
   });
 
-  // Date Range Filters (From Date -> To Date)
+  // Date Range Filters (From Date -> To Date) - defaults to current calendar month
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
+  const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [refreshTrigger, setRefreshTrigger] = useState<number>(0);
 
@@ -109,6 +121,9 @@ export default function AgentPage() {
           else router.push("/login");
           return;
         }
+        const { start, end } = getCurrentMonthRange();
+        setStartDate(start);
+        setEndDate(end);
         setCurrentUser(data.user);
       } catch (err) {
         console.error(err);
@@ -126,6 +141,7 @@ export default function AgentPage() {
       try {
         let url = "/api/agent/leads";
         const params = new URLSearchParams();
+        const isSearchingAllByDefault = Boolean(searchQuery.trim()) && !isManualDateFilter;
 
         if (activeTab === "today") {
           if (startDate && endDate) {
@@ -136,15 +152,21 @@ export default function AgentPage() {
           }
         } else if (activeTab === "disbursed") {
           params.append("disbursedOnly", "true");
-          if (startDate) params.append("startDate", startDate);
-          if (endDate) params.append("endDate", endDate);
+          if (!isSearchingAllByDefault) {
+            if (startDate) params.append("startDate", startDate);
+            if (endDate) params.append("endDate", endDate);
+          }
         } else if (activeTab === "history") {
-          if (startDate) params.append("startDate", startDate);
-          if (endDate) params.append("endDate", endDate);
+          if (!isSearchingAllByDefault) {
+            if (startDate) params.append("startDate", startDate);
+            if (endDate) params.append("endDate", endDate);
+          }
         } else if (activeTab === "followups") {
           params.append("followUpOnly", "true");
-          if (startDate) params.append("startDate", startDate);
-          if (endDate) params.append("endDate", endDate);
+          if (!isSearchingAllByDefault) {
+            if (startDate) params.append("startDate", startDate);
+            if (endDate) params.append("endDate", endDate);
+          }
         }
 
         if (searchQuery.trim()) {
@@ -174,27 +196,30 @@ export default function AgentPage() {
     return () => {
       active = false;
     };
-  }, [currentUser, activeTab, todayDate, startDate, endDate, searchQuery, refreshTrigger]);
+  }, [currentUser, activeTab, todayDate, startDate, endDate, isManualDateFilter, searchQuery, refreshTrigger]);
 
   const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
     const today = todayDate || new Date().toISOString().split("T")[0];
     if (preset === "today") {
+      setIsManualDateFilter(true);
       setStartDate(today);
       setEndDate(today);
       setActiveTab("today");
     } else if (preset === "7days") {
+      setIsManualDateFilter(true);
       const d = new Date();
       d.setDate(d.getDate() - 7);
       setStartDate(d.toISOString().split("T")[0]);
       setEndDate(today);
       setActiveTab("history");
     } else if (preset === "month") {
-      const d = new Date();
-      const monthStart = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-      setStartDate(monthStart);
-      setEndDate(today);
+      setIsManualDateFilter(false);
+      const { start, end } = getCurrentMonthRange();
+      setStartDate(start);
+      setEndDate(end);
       setActiveTab("history");
     } else if (preset === "all") {
+      setIsManualDateFilter(true);
       setStartDate("");
       setEndDate("");
       setActiveTab("history");
@@ -409,6 +434,11 @@ export default function AgentPage() {
   );
   const displayLoginCount = displayLoginCases.length;
 
+  const currentMonthRange = getCurrentMonthRange();
+  const isCurrentMonthActive =
+    startDate === currentMonthRange.start && endDate === currentMonthRange.end;
+  const isSearchingAllByDefault = Boolean(searchQuery.trim()) && !isManualDateFilter;
+
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -608,6 +638,7 @@ export default function AgentPage() {
                     type="date"
                     value={startDate}
                     onChange={(e) => {
+                      setIsManualDateFilter(true);
                       setStartDate(e.target.value);
                       if (activeTab === "today") setActiveTab("history");
                     }}
@@ -618,6 +649,7 @@ export default function AgentPage() {
                     type="date"
                     value={endDate}
                     onChange={(e) => {
+                      setIsManualDateFilter(true);
                       setEndDate(e.target.value);
                       if (activeTab === "today") setActiveTab("history");
                     }}
@@ -648,7 +680,11 @@ export default function AgentPage() {
                   <button
                     type="button"
                     onClick={() => applyPresetRange("month")}
-                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition"
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                      isCurrentMonthActive && !isSearchingAllByDefault
+                        ? "bg-indigo-600 text-white shadow-xs"
+                        : "bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200"
+                    }`}
                   >
                     This Month
                   </button>
@@ -666,14 +702,18 @@ export default function AgentPage() {
               </div>
 
               {/* Active Filter Indicator */}
-              {(startDate || endDate) && (
+              {isSearchingAllByDefault ? (
+                <div className="text-xs text-amber-800 bg-amber-50 font-semibold px-3 py-1 rounded-lg border border-amber-200 flex items-center gap-1.5">
+                  <span>Searching across all dates for &quot;{searchQuery.trim()}&quot;</span>
+                </div>
+              ) : (startDate || endDate) ? (
                 <div className="text-xs text-indigo-700 bg-indigo-50 font-semibold px-3 py-1 rounded-lg border border-indigo-100 flex items-center gap-1.5">
                   <span>Filtered Range:</span>
                   <span className="font-extrabold">{startDate || "Start"}</span>
                   <span>➔</span>
                   <span className="font-extrabold">{endDate || "End"}</span>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
@@ -688,15 +728,23 @@ export default function AgentPage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-bold uppercase tracking-wider bg-white/25 px-2.5 py-0.5 rounded-full text-white">
-                    {activeTab === "today" && (!startDate || (startDate === todayDate && endDate === todayDate))
+                    {isSearchingAllByDefault
+                      ? "Global Search Results"
+                      : activeTab === "today" && (!startDate || (startDate === todayDate && endDate === todayDate))
                       ? "Today's Summary"
                       : activeTab === "disbursed"
                       ? "Disbursal Report"
                       : activeTab === "followups"
                       ? "Follow-ups Queue"
+                      : isCurrentMonthActive
+                      ? "Current Calendar Month"
                       : "Date Range Report"}
                   </span>
-                  {startDate && endDate ? (
+                  {isSearchingAllByDefault ? (
+                    <span className="text-xs font-semibold text-emerald-100 bg-black/20 px-2.5 py-0.5 rounded-md">
+                      All Dates (Search Active)
+                    </span>
+                  ) : startDate && endDate ? (
                     <span className="text-xs font-semibold text-emerald-100 flex items-center gap-1 bg-black/20 px-2.5 py-0.5 rounded-md">
                       <CalendarIcon className="w-3.5 h-3.5 text-emerald-200" />
                       Range: {startDate} ➔ {endDate}

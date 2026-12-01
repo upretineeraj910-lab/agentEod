@@ -31,37 +31,55 @@ export async function GET(request: NextRequest) {
 
     const agentIds = agents.map((a) => a._id);
 
-    // Build lead query
-    const query: Record<string, unknown> = {
-      agentId: { $in: agentIds },
-    };
+    // Build lead query using $and so date range, tab filters, and search combine cleanly
+    const andClauses: Record<string, unknown>[] = [];
 
-    if (agentId) {
-      if (agentIds.some((id) => id.toString() === agentId)) {
-        query.agentId = agentId;
-      }
+    if (agentId && agentIds.some((id) => id.toString() === agentId)) {
+      andClauses.push({ agentId });
+    } else {
+      andClauses.push({ agentId: { $in: agentIds } });
+    }
+
+    let dateFilter: unknown = null;
+    if (startDate && endDate) {
+      dateFilter = startDate === endDate ? startDate : { $gte: startDate, $lte: endDate };
+    } else if (startDate) {
+      dateFilter = { $gte: startDate };
+    } else if (endDate) {
+      dateFilter = { $lte: endDate };
+    } else if (date) {
+      dateFilter = date;
     }
 
     if (disbursedOnly) {
-      query.$or = [{ isDisbursed: true }, { status: "Disbursed" }];
+      andClauses.push({ $or: [{ isDisbursed: true }, { status: "Disbursed" }] });
+      if (dateFilter) {
+        andClauses.push({ $or: [{ disbursedDate: dateFilter }, { date: dateFilter }] });
+      }
     } else if (followUpOnly) {
-      query.followUpDate = { $ne: null };
-    } else if (startDate && endDate) {
-      query.date = { $gte: startDate, $lte: endDate };
-    } else if (date) {
-      query.date = date;
+      if (dateFilter) {
+        andClauses.push({ followUpDate: dateFilter });
+      } else {
+        andClauses.push({ followUpDate: { $ne: null } });
+      }
+    } else if (dateFilter) {
+      andClauses.push({ date: dateFilter });
     }
 
     if (search) {
-      query.$or = [
-        { clientName: { $regex: search, $options: "i" } },
-        { clientPhone: { $regex: search, $options: "i" } },
-        { company: { $regex: search, $options: "i" } },
-        { requirement: { $regex: search, $options: "i" } },
-        { bankName: { $regex: search, $options: "i" } },
-        { disbursedBank: { $regex: search, $options: "i" } },
-      ];
+      andClauses.push({
+        $or: [
+          { clientName: { $regex: search, $options: "i" } },
+          { clientPhone: { $regex: search, $options: "i" } },
+          { company: { $regex: search, $options: "i" } },
+          { requirement: { $regex: search, $options: "i" } },
+          { bankName: { $regex: search, $options: "i" } },
+          { disbursedBank: { $regex: search, $options: "i" } },
+        ],
+      });
     }
+
+    const query = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
     const leads = await Lead.find(query)
       .populate("agentId", "name email phone")
