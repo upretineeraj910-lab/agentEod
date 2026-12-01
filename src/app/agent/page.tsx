@@ -75,6 +75,10 @@ export default function AgentPage() {
   });
 
   // Date Range Filters (From Date -> To Date) - defaults to current calendar month
+  const [defaultMonthRange, setDefaultMonthRange] = useState<{ start: string; end: string }>({
+    start: "",
+    end: "",
+  });
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
@@ -121,9 +125,10 @@ export default function AgentPage() {
           else router.push("/login");
           return;
         }
-        const { start, end } = getCurrentMonthRange();
-        setStartDate(start);
-        setEndDate(end);
+        const range = getCurrentMonthRange();
+        setDefaultMonthRange(range);
+        setStartDate(range.start);
+        setEndDate(range.end);
         setCurrentUser(data.user);
       } catch (err) {
         console.error(err);
@@ -434,9 +439,10 @@ export default function AgentPage() {
   );
   const displayLoginCount = displayLoginCases.length;
 
-  const currentMonthRange = getCurrentMonthRange();
   const isCurrentMonthActive =
-    startDate === currentMonthRange.start && endDate === currentMonthRange.end;
+    Boolean(defaultMonthRange.start) &&
+    startDate === defaultMonthRange.start &&
+    endDate === defaultMonthRange.end;
   const isSearchingAllByDefault = Boolean(searchQuery.trim()) && !isManualDateFilter;
 
   if (!currentUser) {
