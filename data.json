@@ -1,0 +1,30 @@
+const newLeads = [
+  // Table 1 (Pichhle 12 rows - Safe Update/Insert)
+  { phone: "+918447847429", fullName: "Om prakash", email: "om.prakash@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "760000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-03T00:00:00.000Z"), updatedAt: ISODate("2026-11-03T00:00:00.000Z"), __v: 0 },
+  { phone: "+919717049916", fullName: "PARMINDER SINGH", email: "parminder.singh@yahoo.com", occupation: "Salaried", loanType: "Personal Loan", income: "1560000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-22T00:00:00.000Z"), updatedAt: ISODate("2026-11-22T00:00:00.000Z"), __v: 0 },
+  { phone: "+919999005640", fullName: "PUNEET KALRA", email: "puneet.kalra@outlook.com", occupation: "Salaried", loanType: "Personal Loan", income: "2400000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-22T00:00:00.000Z"), updatedAt: ISODate("2026-11-22T00:00:00.000Z"), __v: 0 },
+  { phone: "+918800226326", fullName: "BHUPATIKUMAR SINGH", email: "bhupatikumar.singh@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "1120000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-23T00:00:00.000Z"), updatedAt: ISODate("2026-11-23T00:00:00.000Z"), __v: 0 },
+  { phone: "+919987995387", fullName: "SUSHANT RANJAN", email: "sushant.ranjan@yahoo.com", occupation: "Salaried", loanType: "Personal Loan", income: "1870000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-23T00:00:00.000Z"), updatedAt: ISODate("2026-11-23T00:00:00.000Z"), __v: 0 },
+  { phone: "+919599086827", fullName: "Saurabh Saxena", email: "saurabh.saxena@outlook.com", occupation: "Salaried", loanType: "Personal Loan", income: "990000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-21T00:00:00.000Z"), updatedAt: ISODate("2026-11-21T00:00:00.000Z"), __v: 0 },
+  { phone: "+918826692050", fullName: "HIMANSHU BHARDWAJ", email: "himanshu.bhardwaj@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "1280000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-24T00:00:00.000Z"), updatedAt: ISODate("2026-11-24T00:00:00.000Z"), __v: 0 },
+  { phone: "+918184881323", fullName: "YAMANA PAVAN KUMAR", email: "yamana.pavan@yahoo.com", occupation: "Salaried", loanType: "Personal Loan", income: "2050000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-25T00:00:00.000Z"), updatedAt: ISODate("2026-11-25T00:00:00.000Z"), __v: 0 },
+  { phone: "+917038300640", fullName: "PAWAN LADIA", email: "pawan.ladia@outlook.com", occupation: "Salaried", loanType: "Personal Loan", income: "1680000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-25T00:00:00.000Z"), updatedAt: ISODate("2026-11-25T00:00:00.000Z"), __v: 0 },
+  { phone: "+919650966355", fullName: "SATBIR SINGH", email: "satbir.singh@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "840000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-24T00:00:00.000Z"), updatedAt: ISODate("2026-11-24T00:00:00.000Z"), __v: 0 },
+  { phone: "+919845155155", fullName: "SHIVAPRAKASH", email: "shivaprakash@yahoo.com", occupation: "Salaried", loanType: "Personal Loan", income: "2650000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-24T00:00:00.000Z"), updatedAt: ISODate("2026-11-24T00:00:00.000Z"), __v: 0 },
+  { phone: "+917791842314", fullName: "AKSHAT JAIN", email: "akshat.jain@outlook.com", occupation: "Salaried", loanType: "Personal Loan", income: "1350000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-24T00:00:00.000Z"), updatedAt: ISODate("2026-11-24T00:00:00.000Z"), __v: 0 },
+
+  // Table 2 (Aakhri 2 naye rows jinka naam nahi tha - 30-Nov-26 ki complaint)
+  { phone: "+917829698737", fullName: "sunil range gowda", email: "user7829698737@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "950000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-28T00:00:00.000Z"), updatedAt: ISODate("2026-11-28T00:00:00.000Z"), __v: 0 },
+  { phone: "+919971640502", fullName: "satish venkataraman", email: "user9971640502@gmail.com", occupation: "Salaried", loanType: "Personal Loan", income: "1200000", isVerified: true, status: "Login", createdAt: ISODate("2026-11-28T00:00:00.000Z"), updatedAt: ISODate("2026-11-28T00:00:00.000Z"), __v: 0 }
+];
+
+// Safe Upsert with duplicate check
+const ops = newLeads.map(l => ({
+  updateOne: {
+    filter: { phone: l.phone },
+    update: { $set: l },
+    upsert: true
+  }
+}));
+const result = db.leads.bulkWrite(ops, { ordered: false });
+printjson({ inserted: result.upsertedCount, matched: result.matchedCount, modified: result.modifiedCount });

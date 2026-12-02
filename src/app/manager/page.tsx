@@ -305,13 +305,13 @@ export default function ManagerPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navbar user={currentUser} />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5">
         {/* Executive Header Banner */}
-        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 p-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 p-4 sm:p-5 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-blue-100"></span>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
                 Manager Team Operations & EOD
               </h1>
             </div>
@@ -323,7 +323,7 @@ export default function ManagerPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleExport}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 rounded-xl font-semibold text-sm shadow-xs transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 rounded-xl font-semibold text-xs sm:text-sm shadow-xs transition"
             >
               <DownloadIcon className="w-4 h-4 text-gray-600" />
               <span>Export CSV</span>
@@ -332,66 +332,66 @@ export default function ManagerPage() {
         </div>
 
         {/* 5-Card Executive Summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
+          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
               Team Leads
             </span>
-            <p className="text-2xl font-extrabold text-gray-900 mt-2">
+            <p className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1.5">
               {summary.totalLeads}
             </p>
-            <span className="text-[11px] text-gray-400 mt-1 block">
+            <span className="text-[11px] text-gray-400 mt-0.5 block">
               {summary.teamSize} Reporting Agents
             </span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs">
+          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">
               Logins Sent
             </span>
-            <p className="text-2xl font-extrabold text-blue-700 mt-2">
+            <p className="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1.5">
               {summary.totalLogins}
             </p>
-            <span className="text-[11px] text-gray-400 mt-1 block">
+            <span className="text-[11px] text-gray-400 mt-0.5 block">
               Files logged into banks
             </span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs">
+          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
               Login Volume (₹)
             </span>
-            <p className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-2">
+            <p className="text-lg sm:text-xl font-extrabold text-gray-900 mt-1.5">
               {formatINR(summary.totalLoginAmount)}
             </p>
-            <span className="text-[11px] text-gray-400 mt-1 block">
+            <span className="text-[11px] text-gray-400 mt-0.5 block">
               Total volume submitted
             </span>
           </div>
 
-          <div className="bg-gradient-to-br from-emerald-50 to-teal-50/50 p-4 sm:p-5 rounded-2xl border border-emerald-200/90 shadow-xs">
+          <div className="bg-gradient-to-br from-emerald-50 to-teal-50/50 p-3.5 sm:p-4 rounded-2xl border border-emerald-200/90 shadow-xs">
             <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block flex items-center justify-between">
               <span>Disbursed Volume</span>
               <span className="px-1.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px]">
                 {summary.totalDisbursed} Cases
               </span>
             </span>
-            <p className="text-xl sm:text-2xl font-extrabold text-emerald-800 mt-2">
+            <p className="text-lg sm:text-xl font-extrabold text-emerald-800 mt-1.5">
               {formatINR(summary.totalDisbursedAmount)}
             </p>
-            <span className="text-[11px] text-emerald-700 mt-1 block font-medium">
+            <span className="text-[11px] text-emerald-700 mt-0.5 block font-medium">
               Loan value disbursed
             </span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs col-span-2 sm:col-span-1">
+          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/80 shadow-xs col-span-2 sm:col-span-1">
             <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">
               Follow-ups Today
             </span>
-            <p className="text-2xl font-extrabold text-amber-600 mt-2">
+            <p className="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1.5">
               {summary.todayFollowUps}
             </p>
-            <span className="text-[11px] text-gray-400 mt-1 block">
+            <span className="text-[11px] text-gray-400 mt-0.5 block">
               Due for team contact
             </span>
           </div>

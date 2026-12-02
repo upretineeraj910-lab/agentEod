@@ -443,13 +443,13 @@ export default function AdminPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navbar user={currentUser} />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5">
         {/* Executive Header Card */}
-        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 p-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 p-4 sm:p-5 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-600 ring-4 ring-purple-100"></span>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
                 Executive Administration & Operations
               </h1>
             </div>
@@ -461,7 +461,7 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={openCreateUserModal}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold text-sm shadow-xs transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold text-xs sm:text-sm shadow-xs transition"
             >
               <PlusIcon className="w-4 h-4" />
               <span>Create User Account</span>
@@ -469,7 +469,7 @@ export default function AdminPage() {
 
             <button
               onClick={handleExport}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 rounded-xl font-semibold text-sm shadow-xs transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 rounded-xl font-semibold text-xs sm:text-sm shadow-xs transition"
             >
               <DownloadIcon className="w-4 h-4 text-gray-600" />
               <span>Export CSV</span>
@@ -478,7 +478,7 @@ export default function AdminPage() {
         </div>
 
         {/* 5-Card High Impact Executive KPI Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs">
             <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider block">
               Total Leads Logged
@@ -1140,8 +1140,8 @@ export default function AdminPage() {
 
       {/* Create User Modal */}
       {isUserModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-200">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4">
+          <div className="my-auto bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
