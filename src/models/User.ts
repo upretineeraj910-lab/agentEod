@@ -11,6 +11,7 @@ export interface IUser extends Document {
   role: UserRole;
   managerId?: mongoose.Types.ObjectId | null;
   phone?: string;
+  location?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -51,6 +52,12 @@ const UserSchema = new Schema<IUser>(
       type: String,
       trim: true,
       default: "",
+    },
+    location: {
+      type: String,
+      trim: true,
+      default: "",
+      index: true,
     },
     isActive: {
       type: Boolean,

@@ -22,6 +22,7 @@ interface ManagerTeamSummary {
   managerId: string;
   managerName: string;
   managerEmail: string;
+  location?: string;
   teamCount: number;
   leadsCount: number;
   loginsCount: number;
@@ -34,6 +35,7 @@ interface AgentPerformance {
   agentId: string;
   agentName: string;
   managerName: string;
+  location?: string;
   leadsCount: number;
   loginsCount: number;
   loginAmount: number;
@@ -70,12 +72,14 @@ interface UserItem {
   email: string;
   password?: string;
   phone: string;
+  location?: string;
   role: "admin" | "manager" | "agent";
   isActive: boolean;
   manager?: {
     id: string;
     name: string;
     email: string;
+    location?: string;
   } | null;
   createdAt: string;
 }
@@ -103,6 +107,7 @@ export default function AdminPage() {
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
+  const [selectedLocation, setSelectedLocation] = useState<"" | "Delhi" | "Noida">("");
   const [selectedManagerId, setSelectedManagerId] = useState<string>("");
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -113,7 +118,7 @@ export default function AdminPage() {
   const [managerTeams, setManagerTeams] = useState<ManagerTeamSummary[]>([]);
   const [agentPerformance, setAgentPerformance] = useState<AgentPerformance[]>([]);
   const [usersList, setUsersList] = useState<UserItem[]>([]);
-  const [availableManagers, setAvailableManagers] = useState<{ id: string; name: string; email: string }[]>([]);
+  const [availableManagers, setAvailableManagers] = useState<{ id: string; name: string; email: string; location?: string }[]>([]);
   const [todayDate, setTodayDate] = useState<string>("");
   const [summary, setSummary] = useState({
     totalLeads: 0,
@@ -134,6 +139,7 @@ export default function AdminPage() {
   const [modalPhone, setModalPhone] = useState<string>("");
   const [modalPassword, setModalPassword] = useState<string>("");
   const [modalManagerId, setModalManagerId] = useState<string>("");
+  const [modalLocation, setModalLocation] = useState<"Delhi" | "Noida">("Noida");
   const [modalError, setModalError] = useState<string | null>(null);
   const [creatingUser, setCreatingUser] = useState<boolean>(false);
 
@@ -194,6 +200,7 @@ export default function AdminPage() {
           if (startDate) params.append("startDate", startDate);
           if (endDate) params.append("endDate", endDate);
         }
+        if (selectedLocation) params.append("location", selectedLocation);
         if (selectedManagerId) params.append("managerId", selectedManagerId);
         if (selectedAgentId) params.append("agentId", selectedAgentId);
         if (searchQuery.trim()) params.append("search", searchQuery.trim());
@@ -222,7 +229,7 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [currentUser, startDate, endDate, isManualDateFilter, selectedManagerId, selectedAgentId, searchQuery, activeTab, refreshTrigger]);
+  }, [currentUser, startDate, endDate, isManualDateFilter, selectedLocation, selectedManagerId, selectedAgentId, searchQuery, activeTab, refreshTrigger]);
 
   const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
     const today = todayDate || new Date().toISOString().split("T")[0];
@@ -285,7 +292,9 @@ export default function AdminPage() {
     setModalEmail("");
     setModalPhone("");
     setModalPassword("");
-    setModalManagerId(availableManagers.length > 0 ? availableManagers[0].id : "");
+    const firstMgr = availableManagers[0];
+    setModalManagerId(firstMgr ? firstMgr.id : "");
+    setModalLocation(firstMgr?.location === "Delhi" ? "Delhi" : "Noida");
     setModalError(null);
     setIsUserModalOpen(true);
   };
@@ -315,6 +324,7 @@ export default function AdminPage() {
           phone: modalPhone.trim(),
           password: modalPassword.trim(),
           role: modalRole,
+          location: modalLocation,
           managerId: modalRole === "agent" ? modalManagerId : null,
         }),
       });
@@ -334,6 +344,22 @@ export default function AdminPage() {
       setModalError("Server connection error.");
     } finally {
       setCreatingUser(false);
+    }
+  };
+
+  const handleToggleUserLocation = async (user: UserItem) => {
+    const nextLocation = user.location === "Delhi" ? "Noida" : "Delhi";
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, location: nextLocation }),
+      });
+      if (res.ok) {
+        setRefreshTrigger((prev) => prev + 1);
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -610,7 +636,34 @@ export default function AdminPage() {
               </div>
 
               {activeTab !== "users" && (
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {/* 1-Click Location Filter */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <span className="text-[11px] font-bold text-slate-600 px-1.5">Location:</span>
+                    {(["", "Delhi", "Noida"] as const).map((loc) => (
+                      <button
+                        key={loc || "all"}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLocation(loc);
+                          setSelectedManagerId("");
+                          setSelectedAgentId("");
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                          selectedLocation === loc
+                            ? loc === "Delhi"
+                              ? "bg-indigo-600 text-white shadow-xs"
+                              : loc === "Noida"
+                              ? "bg-teal-600 text-white shadow-xs"
+                              : "bg-purple-600 text-white shadow-xs"
+                            : "text-gray-700 hover:bg-white"
+                        }`}
+                      >
+                        {loc === "" ? "All" : loc}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-semibold text-gray-500">Manager:</span>
                     <select
@@ -621,12 +674,16 @@ export default function AdminPage() {
                       }}
                       className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
                     >
-                      <option value="">All Managers</option>
-                      {availableManagers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
+                      <option value="">
+                        {selectedLocation ? `All ${selectedLocation} Managers` : "All Managers"}
+                      </option>
+                      {availableManagers
+                        .filter((m) => !selectedLocation || m.location === selectedLocation)
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} ({m.location || "Noida"})
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -776,6 +833,7 @@ export default function AdminPage() {
                     <th className="py-3.5 px-4">Email</th>
                     <th className="py-3.5 px-4">Password</th>
                     <th className="py-3.5 px-4">Role</th>
+                    <th className="py-3.5 px-4">Location</th>
                     <th className="py-3.5 px-4">Reporting Manager</th>
                     <th className="py-3.5 px-4">Phone</th>
                     <th className="py-3.5 px-4">Status</th>
@@ -809,6 +867,24 @@ export default function AdminPage() {
                         >
                           {u.role}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {u.role === "admin" ? (
+                          <span className="text-gray-400 text-[11px]">All</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleUserLocation(u)}
+                            title="Click to switch between Delhi and Noida"
+                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] uppercase transition cursor-pointer ${
+                              u.location === "Delhi"
+                                ? "bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-200"
+                                : "bg-teal-100 text-teal-800 hover:bg-teal-200 border border-teal-200"
+                            }`}
+                          >
+                            {u.location || "Noida"} ⇄
+                          </button>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         {u.role === "agent" ? (
@@ -895,7 +971,18 @@ export default function AdminPage() {
                     managerTeams.map((m) => (
                       <tr key={m.managerId} className="hover:bg-gray-50 transition">
                         <td className="py-3.5 px-4 font-bold text-gray-900">
-                          {m.managerName}
+                          <div className="flex items-center gap-2">
+                            <span>{m.managerName}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                m.location === "Delhi"
+                                  ? "bg-indigo-100 text-indigo-800"
+                                  : "bg-teal-100 text-teal-800"
+                              }`}
+                            >
+                              {m.location || "Noida"}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-gray-600">{m.managerEmail}</td>
                         <td className="py-3.5 px-4 text-center">
@@ -972,7 +1059,18 @@ export default function AdminPage() {
                     agentPerformance.map((ag) => (
                       <tr key={ag.agentId} className="hover:bg-gray-50 transition">
                         <td className="py-3.5 px-4 font-bold text-gray-900">
-                          {ag.agentName}
+                          <div className="flex items-center gap-2">
+                            <span>{ag.agentName}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                ag.location === "Delhi"
+                                  ? "bg-indigo-100 text-indigo-800"
+                                  : "bg-teal-100 text-teal-800"
+                              }`}
+                            >
+                              {ag.location || "Noida"}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 font-medium text-gray-600">
                           {ag.managerName}
@@ -1207,13 +1305,20 @@ export default function AdminPage() {
                     <select
                       required
                       value={modalManagerId}
-                      onChange={(e) => setModalManagerId(e.target.value)}
+                      onChange={(e) => {
+                        const mgrId = e.target.value;
+                        setModalManagerId(mgrId);
+                        const selectedMgr = availableManagers.find((m) => m.id === mgrId);
+                        if (selectedMgr?.location) {
+                          setModalLocation(selectedMgr.location === "Delhi" ? "Delhi" : "Noida");
+                        }
+                      }}
                       className="w-full px-3 py-2 border border-blue-300 rounded-lg text-xs text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
                     >
                       <option value="">-- Select Reporting Manager --</option>
                       {availableManagers.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} ({m.email})
+                          {m.name} ({m.location || "Noida"})
                         </option>
                       ))}
                     </select>
@@ -1223,6 +1328,37 @@ export default function AdminPage() {
                   </p>
                 </div>
               )}
+
+              {/* Location Selector for both Manager & Agent */}
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Branch Location *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalLocation("Delhi")}
+                    className={`py-2 px-3 rounded-xl font-bold text-xs border transition ${
+                      modalLocation === "Delhi"
+                        ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                        : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                    }`}
+                  >
+                    Delhi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalLocation("Noida")}
+                    className={`py-2 px-3 rounded-xl font-bold text-xs border transition ${
+                      modalLocation === "Noida"
+                        ? "bg-teal-600 text-white border-teal-600 shadow-xs"
+                        : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                    }`}
+                  >
+                    Noida
+                  </button>
+                </div>
+              </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">

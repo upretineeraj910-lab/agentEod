@@ -3,6 +3,7 @@ import { getCurrentUser, getTodayDateString } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Lead from "@/models/Lead";
 import User from "@/models/User";
+import { inferManagerLocation } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest) {
     const endDate = searchParams.get("endDate");
     const managerId = searchParams.get("managerId");
     const agentId = searchParams.get("agentId");
+    const locationFilter = searchParams.get("location")?.trim();
     const search = searchParams.get("search")?.trim();
     const followUpOnly = searchParams.get("followUpOnly") === "true";
     const disbursedOnly = searchParams.get("disbursedOnly") === "true";
@@ -25,16 +27,75 @@ export async function GET(request: NextRequest) {
     const today = getTodayDateString();
 
     // Fetch all managers and agents
-    const allManagers = await User.find({ role: "manager" })
-      .select("_id name email phone isActive")
+    const rawManagers = await User.find({ role: "manager" })
+      .select("_id name email phone location isActive")
       .lean();
 
-    const allAgents = await User.find({ role: "agent" })
-      .select("_id name email phone managerId isActive")
-      .populate("managerId", "name email")
+    // Auto-sync manager locations in DB (Delhi for the 7 listed managers, Noida for others)
+    const managersNeedingSync = rawManagers.filter(
+      (m) => m.location !== inferManagerLocation(m.name, m.location)
+    );
+    if (managersNeedingSync.length > 0) {
+      await User.bulkWrite(
+        managersNeedingSync.map((m) => ({
+          updateOne: {
+            filter: { _id: m._id },
+            update: { $set: { location: inferManagerLocation(m.name, m.location) } },
+          },
+        }))
+      );
+      const syncedDelhiManagerIds = managersNeedingSync
+        .filter((m) => inferManagerLocation(m.name, m.location) === "Delhi")
+        .map((m) => m._id);
+      if (syncedDelhiManagerIds.length > 0) {
+        await User.updateMany(
+          { managerId: { $in: syncedDelhiManagerIds }, role: "agent" },
+          { $set: { location: "Delhi" } }
+        );
+      }
+    }
+
+    const managersWithLocation = rawManagers.map((m) => ({
+      ...m,
+      resolvedLocation: inferManagerLocation(m.name, m.location),
+    }));
+
+    const allManagers = locationFilter
+      ? managersWithLocation.filter(
+          (m) => m.resolvedLocation.toLowerCase() === locationFilter.toLowerCase()
+        )
+      : managersWithLocation;
+
+    const rawAgents = await User.find({ role: "agent" })
+      .select("_id name email phone managerId location isActive")
+      .populate("managerId", "name email location")
       .lean();
 
-    // Build lead query using $and so date range, tab filters, and search combine cleanly
+    const agentsWithLocation = rawAgents.map((a) => {
+      const mgr = a.managerId as unknown as {
+        _id?: { toString(): string };
+        name?: string;
+        location?: string;
+      } | null;
+      const resolvedLocation =
+        a.location && a.location.trim() && a.location.trim() !== "Other"
+          ? a.location.trim()
+          : mgr?.name
+          ? inferManagerLocation(mgr.name, mgr.location)
+          : "Noida";
+      return {
+        ...a,
+        resolvedLocation,
+      };
+    });
+
+    const allAgents = locationFilter
+      ? agentsWithLocation.filter(
+          (a) => a.resolvedLocation.toLowerCase() === locationFilter.toLowerCase()
+        )
+      : agentsWithLocation;
+
+    // Build lead query using $and so date range, location, tab filters, and search combine cleanly
     const andClauses: Record<string, unknown>[] = [];
 
     if (agentId) {
@@ -48,6 +109,8 @@ export async function GET(request: NextRequest) {
         .map((a) => a._id);
 
       andClauses.push({ agentId: { $in: teamAgentIds } });
+    } else if (locationFilter) {
+      andClauses.push({ agentId: { $in: allAgents.map((a) => a._id) } });
     }
 
     let dateFilter: unknown = null;
@@ -116,6 +179,7 @@ export async function GET(request: NextRequest) {
         managerId: string;
         managerName: string;
         managerEmail: string;
+        location: string;
         teamCount: number;
         leadsCount: number;
         loginsCount: number;
@@ -135,6 +199,7 @@ export async function GET(request: NextRequest) {
         managerId: m._id.toString(),
         managerName: m.name,
         managerEmail: m.email,
+        location: m.resolvedLocation,
         teamCount,
         leadsCount: 0,
         loginsCount: 0,
@@ -151,6 +216,7 @@ export async function GET(request: NextRequest) {
         agentId: string;
         agentName: string;
         managerName: string;
+        location: string;
         leadsCount: number;
         loginsCount: number;
         loginAmount: number;
@@ -165,6 +231,7 @@ export async function GET(request: NextRequest) {
         agentId: a._id.toString(),
         agentName: a.name,
         managerName: mName,
+        location: a.resolvedLocation,
         leadsCount: 0,
         loginsCount: 0,
         loginAmount: 0,

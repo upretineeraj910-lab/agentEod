@@ -1,3 +1,28 @@
+export const DELHI_MANAGER_PATTERNS = [
+  /^kavita\s*j[ay]+la/i,
+  /^priyanka(\s+singh)?$/i,
+  /^krishan(\s+kumar)?\s+pandey/i,
+  /^meenakshi\s+bisht/i,
+  /^naina\s+singh/i,
+  /^rajeev$/i,
+  /^rambha\s+singh/i,
+];
+
+export function isDelhiManagerName(name: string): boolean {
+  const normalized = name.trim();
+  return DELHI_MANAGER_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+export function inferManagerLocation(name: string, currentLocation?: string | null): string {
+  if (isDelhiManagerName(name)) {
+    return "Delhi";
+  }
+  if (currentLocation && currentLocation.trim() && currentLocation.trim() !== "Other") {
+    return currentLocation.trim();
+  }
+  return "Noida";
+}
+
 export function getCurrentMonthRange(): { start: string; end: string } {
   const now = new Date();
   const year = now.getFullYear();

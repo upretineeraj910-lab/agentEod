@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
+import { inferManagerLocation } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
     const managers = await User.find({ role: "manager", isActive: true })
-      .select("_id name email phone")
+      .select("_id name email phone location")
       .sort({ name: 1 })
       .lean();
 
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
         name: m.name,
         email: m.email,
         phone: m.phone || "",
+        location: inferManagerLocation(m.name, m.location),
       })),
     });
   } catch (error) {
