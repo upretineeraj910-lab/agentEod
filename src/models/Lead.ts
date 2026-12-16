@@ -130,10 +130,12 @@ const LeadSchema = new Schema<ILead>(
   }
 );
 
-// Composite indexes for common queries
-LeadSchema.index({ agentId: 1, date: 1 });
-LeadSchema.index({ managerId: 1, date: 1 });
-LeadSchema.index({ isDisbursed: 1 });
+// Composite indexes for fast dashboard queries
+LeadSchema.index({ agentId: 1, date: -1, createdAt: -1 });
+LeadSchema.index({ managerId: 1, date: -1 });
+LeadSchema.index({ date: -1, createdAt: -1 });
+LeadSchema.index({ isDisbursed: 1, disbursedDate: -1 });
+LeadSchema.index({ followUpDate: 1 });
 
 const Lead: Model<ILead> =
   mongoose.models.Lead || mongoose.model<ILead>("Lead", LeadSchema);

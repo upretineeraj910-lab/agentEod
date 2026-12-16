@@ -26,10 +26,16 @@ export async function GET(request: NextRequest) {
 
     const today = getTodayDateString();
 
-    // Fetch all managers and agents
-    const rawManagers = await User.find({ role: "manager" })
-      .select("_id name email phone location isActive")
-      .lean();
+    // Fetch all managers and agents in parallel
+    const [rawManagers, rawAgents] = await Promise.all([
+      User.find({ role: "manager" })
+        .select("_id name email phone location isActive")
+        .lean(),
+      User.find({ role: "agent" })
+        .select("_id name email phone managerId location isActive")
+        .populate("managerId", "name email location")
+        .lean(),
+    ]);
 
     // Auto-sync manager locations in DB (Delhi for the 7 listed managers, Noida for others)
     const managersNeedingSync = rawManagers.filter(
@@ -65,11 +71,6 @@ export async function GET(request: NextRequest) {
           (m) => m.resolvedLocation.toLowerCase() === locationFilter.toLowerCase()
         )
       : managersWithLocation;
-
-    const rawAgents = await User.find({ role: "agent" })
-      .select("_id name email phone managerId location isActive")
-      .populate("managerId", "name email location")
-      .lean();
 
     const agentsWithLocation = rawAgents.map((a) => {
       const mgr = a.managerId as unknown as {

@@ -69,7 +69,17 @@ export async function GET(request: NextRequest) {
 
     const query = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
-    const leads = await Lead.find(query).sort({ createdAt: -1 }).lean();
+    // Run filtered leads, today's leads, and follow-up count in parallel
+    const [leads, todayLeads, todayFollowUps] = await Promise.all([
+      Lead.find(query).sort({ createdAt: -1 }).lean(),
+      Lead.find({ agentId: session.userId, date: today })
+        .select("isSentForLogin loginAmount isDisbursed status disbursedAmount")
+        .lean(),
+      Lead.countDocuments({
+        agentId: session.userId,
+        followUpDate: today,
+      }),
+    ]);
 
     // Calculate view-specific stats for the filtered query (e.g. specific date)
     const viewTotalLeads = leads.length;
@@ -91,7 +101,6 @@ export async function GET(request: NextRequest) {
     );
 
     // Calculate today's stats for this agent
-    const todayLeads = await Lead.find({ agentId: session.userId, date: today }).lean();
     const todayTotalLeads = todayLeads.length;
     const todayLogins = todayLeads.filter((l) => l.isSentForLogin).length;
     const todayLoginAmount = todayLeads.reduce(
@@ -110,12 +119,6 @@ export async function GET(request: NextRequest) {
           : 0),
       0
     );
-
-    // Follow-ups scheduled for today
-    const todayFollowUps = await Lead.countDocuments({
-      agentId: session.userId,
-      followUpDate: today,
-    });
 
     return NextResponse.json({
       today,

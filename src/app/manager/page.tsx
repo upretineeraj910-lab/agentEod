@@ -74,6 +74,7 @@ export default function ManagerPage() {
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"leads" | "disbursed" | "agents" | "followups">("leads");
   const [refreshTrigger, setRefreshTrigger] = useState<number>(0);
 
@@ -119,67 +120,81 @@ export default function ManagerPage() {
     checkAuth();
   }, [router]);
 
-  // Fetch Team Agents for dropdown
+  // Debounce search input (300ms)
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch Team Agents for dropdown (once on mount)
+  useEffect(() => {
+    if (!currentUser) return;
+    const controller = new AbortController();
     async function fetchAgents() {
       try {
-        const res = await fetch("/api/manager/agents");
+        const res = await fetch("/api/manager/agents", { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           setTeamAgents(data.agents || []);
         }
-      } catch (e) {
-        console.error(e);
+      } catch (e: unknown) {
+        if ((e as { name?: string })?.name !== "AbortError") {
+          console.error(e);
+        }
       }
     }
-    if (currentUser) {
-      fetchAgents();
-    }
+    fetchAgents();
+    return () => controller.abort();
   }, [currentUser]);
 
+  // Fetch Reports only when filters change (instant client-side tab switching)
   useEffect(() => {
     if (!currentUser) return;
-    let active = true;
+    const controller = new AbortController();
 
     async function load() {
       try {
         const params = new URLSearchParams();
-        const isSearchingAll = Boolean(searchQuery.trim()) && !isManualDateFilter;
+        const isSearchingAll = Boolean(debouncedSearch) && !isManualDateFilter;
 
         if (!isSearchingAll) {
           if (startDate) params.append("startDate", startDate);
           if (endDate) params.append("endDate", endDate);
         }
         if (selectedAgentId) params.append("agentId", selectedAgentId);
-        if (searchQuery.trim()) params.append("search", searchQuery.trim());
-        if (activeTab === "followups") params.append("followUpOnly", "true");
-        if (activeTab === "disbursed") params.append("disbursedOnly", "true");
+        if (debouncedSearch) params.append("search", debouncedSearch);
 
-        const res = await fetch(`/api/manager/reports?${params.toString()}`);
+        const res = await fetch(`/api/manager/reports?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (res.ok) {
           const data = await res.json();
-          if (active) {
-            setLeads(data.leads || []);
-            setAgentSummaries(data.agentSummaries || []);
-            if (data.today) {
-              setTodayDate(data.today);
-            }
-            if (data.summary) setSummary(data.summary);
+          setLeads(data.leads || []);
+          setAgentSummaries(data.agentSummaries || []);
+          if (data.today) {
+            setTodayDate(data.today);
           }
+          if (data.summary) setSummary(data.summary);
         }
-      } catch (err) {
-        console.error(err);
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          console.error(err);
+        }
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
     load();
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [currentUser, startDate, endDate, isManualDateFilter, selectedAgentId, searchQuery, activeTab, refreshTrigger]);
+  }, [currentUser, startDate, endDate, isManualDateFilter, selectedAgentId, debouncedSearch, refreshTrigger]);
 
   const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
     const today = todayDate || new Date().toISOString().split("T")[0];
@@ -286,6 +301,13 @@ export default function ManagerPage() {
       </span>
     );
   };
+
+  const displayedLeads =
+    activeTab === "disbursed"
+      ? leads.filter((l) => l.isDisbursed || l.status === "Disbursed")
+      : activeTab === "followups"
+      ? leads.filter((l) => Boolean(l.followUpDate))
+      : leads;
 
   const isCurrentMonthActive =
     Boolean(defaultMonthRange.start) &&
@@ -688,14 +710,14 @@ export default function ManagerPage() {
                         Loading team pipeline records...
                       </td>
                     </tr>
-                  ) : leads.length === 0 ? (
+                  ) : displayedLeads.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-12 text-center text-gray-500">
                         No records found matching current criteria.
                       </td>
                     </tr>
                   ) : (
-                    leads.map((lead) => (
+                    displayedLeads.map((lead) => (
                       <tr key={lead.id} className="hover:bg-gray-50 transition">
                         <td className="py-3.5 px-4 whitespace-nowrap font-medium text-gray-900">
                           {lead.date}

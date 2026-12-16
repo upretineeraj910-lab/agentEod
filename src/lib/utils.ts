@@ -34,6 +34,42 @@ export function getCurrentMonthRange(): { start: string; end: string } {
   };
 }
 
+export function normalizeBankName(raw?: string | null): string {
+  if (!raw || !raw.trim()) return "Bank";
+  const upper = raw.trim().toUpperCase().replace(/\s+/g, " ");
+
+  const rules: Array<[RegExp, string]> = [
+    [/^HDFC(\s+BAC?K|\s+LTD)?$/, "HDFC"],
+    [/^ICICI(\s+BANK)?$/, "ICICI"],
+    [/^AXIS(\s+BANK)?$/, "Axis"],
+    [/^KOTAK(\s+MAHINDRA(\s+BANK)?)?$/, "Kotak"],
+    [/^INCRE+D(\s+FIN.*)?$/, "InCred"],
+    [/^PIR[AE]?MAL(\s+CAPITAL|\s+FIN.*)?$/, "Piramal"],
+    [/^BAJAJ(\s+FINSERV|\s+FIN.*)?$/, "Bajaj"],
+    [/^IDFC(\s+FIRST(\s+BANK)?)?$/, "IDFC"],
+    [/^INDUSIND(\s+BANK)?$/, "IndusInd"],
+    [/^YES(\s+BANK)?$/, "Yes Bank"],
+    [/^SBI$|^STATE\s+BANK(\s+OF\s+INDIA)?$/, "SBI"],
+    [/^TATA(\s+CAPITAL)?$/, "Tata Capital"],
+    [/^ADITYA\s+BIRLA|^ABFL$/, "Aditya Birla"],
+    [/^L\s*&\s*T|^LNT/, "L&T"],
+    [/^CHOLA/, "Chola"],
+    [/^POONAWALLA/, "Poonawalla"],
+    [/^HERO(\s+FINCORP)?$/, "Hero FinCorp"],
+    [/^SMFG|^FULLERTON/, "SMFG"],
+  ];
+
+  for (const [pattern, label] of rules) {
+    if (pattern.test(upper)) return label;
+  }
+
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w.length <= 3 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join(" ");
+}
+
 export function formatINR(val?: number | null): string {
   if (val === undefined || val === null || isNaN(val)) return "₹0";
   return new Intl.NumberFormat("en-IN", {

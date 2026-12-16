@@ -83,6 +83,7 @@ export default function AgentPage() {
   const [endDate, setEndDate] = useState<string>("");
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [refreshTrigger, setRefreshTrigger] = useState<number>(0);
 
   // Modal State
@@ -138,15 +139,23 @@ export default function AgentPage() {
     checkAuth();
   }, [router]);
 
+  // Debounce search input (300ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   useEffect(() => {
     if (!currentUser) return;
-    let active = true;
+    const controller = new AbortController();
 
     async function load() {
       try {
         let url = "/api/agent/leads";
         const params = new URLSearchParams();
-        const isSearchingAllByDefault = Boolean(searchQuery.trim()) && !isManualDateFilter;
+        const isSearchingAllByDefault = Boolean(debouncedSearch) && !isManualDateFilter;
 
         if (activeTab === "today") {
           if (startDate && endDate) {
@@ -174,34 +183,36 @@ export default function AgentPage() {
           }
         }
 
-        if (searchQuery.trim()) {
-          params.append("search", searchQuery.trim());
+        if (debouncedSearch) {
+          params.append("search", debouncedSearch);
         }
 
         if (params.toString()) {
           url += `?${params.toString()}`;
         }
 
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: controller.signal });
         const data = await res.json();
-        if (active && res.ok) {
+        if (res.ok) {
           setLeads(data.leads || []);
           if (data.today) setTodayDate(data.today);
           if (data.stats) setStats(data.stats);
         }
-      } catch (err) {
-        console.error(err);
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          console.error(err);
+        }
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     load();
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [currentUser, activeTab, todayDate, startDate, endDate, isManualDateFilter, searchQuery, refreshTrigger]);
+  }, [currentUser, activeTab, todayDate, startDate, endDate, isManualDateFilter, debouncedSearch, refreshTrigger]);
 
   const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
     const today = todayDate || new Date().toISOString().split("T")[0];
