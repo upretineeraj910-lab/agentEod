@@ -216,6 +216,8 @@ export async function GET(request: NextRequest) {
       {
         agentId: string;
         agentName: string;
+        agentEmail: string;
+        agentPhone: string;
         managerName: string;
         location: string;
         leadsCount: number;
@@ -231,6 +233,8 @@ export async function GET(request: NextRequest) {
       agentMap[a._id.toString()] = {
         agentId: a._id.toString(),
         agentName: a.name,
+        agentEmail: a.email || "",
+        agentPhone: a.phone || "",
         managerName: mName,
         location: a.resolvedLocation,
         leadsCount: 0,
