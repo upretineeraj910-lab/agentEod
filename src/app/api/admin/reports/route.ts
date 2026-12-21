@@ -137,7 +137,9 @@ export async function GET(request: NextRequest) {
         andClauses.push({ followUpDate: { $ne: null } });
       }
     } else if (dateFilter) {
-      andClauses.push({ date: dateFilter });
+      andClauses.push({
+        $or: [{ date: dateFilter }, { lastActivityDate: dateFilter }],
+      });
     }
 
     if (search) {

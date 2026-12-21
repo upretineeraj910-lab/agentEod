@@ -20,6 +20,8 @@ export interface ILead extends Document {
   disbursedDate?: string | null;
   status: string; // 'In Discussion' | 'Follow Up' | 'Documents Pending' | 'Sent For Login' | 'Approved' | 'Disbursed' | 'Rejected'
   remarks?: string;
+  lastActivityDate?: string | null; // Format: YYYY-MM-DD (create or update date)
+  lastUpdatedDate?: string | null; // Format: YYYY-MM-DD (set when edited)
   createdAt: Date;
   updatedAt: Date;
 }
@@ -124,6 +126,15 @@ const LeadSchema = new Schema<ILead>(
       default: "",
       trim: true,
     },
+    lastActivityDate: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    lastUpdatedDate: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -132,8 +143,10 @@ const LeadSchema = new Schema<ILead>(
 
 // Composite indexes for fast dashboard queries
 LeadSchema.index({ agentId: 1, date: -1, createdAt: -1 });
+LeadSchema.index({ agentId: 1, lastActivityDate: -1 });
 LeadSchema.index({ managerId: 1, date: -1 });
 LeadSchema.index({ date: -1, createdAt: -1 });
+LeadSchema.index({ lastActivityDate: -1 });
 LeadSchema.index({ isDisbursed: 1, disbursedDate: -1 });
 LeadSchema.index({ followUpDate: 1 });
 

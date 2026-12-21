@@ -51,7 +51,9 @@ export async function GET(request: NextRequest) {
         andClauses.push({ followUpDate: { $ne: null } });
       }
     } else if (dateFilter) {
-      andClauses.push({ date: dateFilter });
+      andClauses.push({
+        $or: [{ date: dateFilter }, { lastActivityDate: dateFilter }],
+      });
     }
 
     if (search) {
@@ -69,17 +71,23 @@ export async function GET(request: NextRequest) {
 
     const query = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
-    // Run filtered leads, today's leads, and follow-up count in parallel
-    const [leads, todayLeads, todayFollowUps] = await Promise.all([
-      Lead.find(query).sort({ createdAt: -1 }).lean(),
-      Lead.find({ agentId: session.userId, date: today })
+    // Run filtered leads, today's activity leads, and today's scheduled follow-ups in parallel
+    const [leads, todayLeads, todayFollowUpLeads] = await Promise.all([
+      Lead.find(query).sort({ updatedAt: -1, createdAt: -1 }).lean(),
+      Lead.find({
+        agentId: session.userId,
+        $or: [{ date: today }, { lastActivityDate: today }],
+      })
         .select("isSentForLogin loginAmount isDisbursed status disbursedAmount")
         .lean(),
-      Lead.countDocuments({
+      Lead.find({
         agentId: session.userId,
         followUpDate: today,
-      }),
+      })
+        .select("_id clientName clientPhone followUpTime status requirement")
+        .lean(),
     ]);
+    const todayFollowUps = todayFollowUpLeads.length;
 
     // Calculate view-specific stats for the filtered query (e.g. specific date)
     const viewTotalLeads = leads.length;
@@ -130,6 +138,14 @@ export async function GET(request: NextRequest) {
         totalDisbursedAmountToday: todayDisbursedAmount,
         todayFollowUps,
       },
+      todayFollowUpLeads: todayFollowUpLeads.map((f) => ({
+        id: f._id.toString(),
+        clientName: f.clientName,
+        clientPhone: f.clientPhone,
+        followUpTime: f.followUpTime || "",
+        status: f.status,
+        requirement: f.requirement,
+      })),
       viewStats: {
         filterDate: date || null,
         startDate: startDate || null,
@@ -160,6 +176,8 @@ export async function GET(request: NextRequest) {
         status: l.status,
         remarks: l.remarks || "",
         isToday: l.date === today,
+        lastUpdatedDate: l.lastUpdatedDate || null,
+        lastActivityDate: l.lastActivityDate || l.date,
         createdAt: l.createdAt,
       })),
     });
@@ -237,6 +255,8 @@ export async function POST(request: NextRequest) {
       agentId: agentUser._id,
       managerId: agentUser.managerId || null,
       date: today,
+      lastActivityDate: today,
+      lastUpdatedDate: null,
       clientName: clientName.trim(),
       clientPhone: clientPhone.trim(),
       company: company.trim(),

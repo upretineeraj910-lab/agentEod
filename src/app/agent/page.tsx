@@ -36,7 +36,18 @@ interface LeadItem {
   status: string;
   remarks: string;
   isToday: boolean;
+  lastUpdatedDate?: string | null;
+  lastActivityDate?: string | null;
   createdAt: string;
+}
+
+interface TodayFollowUpItem {
+  id: string;
+  clientName: string;
+  clientPhone: string;
+  followUpTime: string;
+  status: string;
+  requirement: string;
 }
 
 interface UserSession {
@@ -64,6 +75,9 @@ export default function AgentPage() {
   const [activeTab, setActiveTab] = useState<"today" | "disbursed" | "followups" | "history">("history");
 
   const [leads, setLeads] = useState<LeadItem[]>([]);
+  const [todayFollowUpLeads, setTodayFollowUpLeads] = useState<TodayFollowUpItem[]>([]);
+  const [dismissedFollowUpAlert, setDismissedFollowUpAlert] = useState<boolean>(false);
+  const [notifPermission, setNotifPermission] = useState<string>("default");
   const [todayDate, setTodayDate] = useState<string>("");
   const [stats, setStats] = useState({
     totalLeadsToday: 0,
@@ -197,6 +211,9 @@ export default function AgentPage() {
           setLeads(data.leads || []);
           if (data.today) setTodayDate(data.today);
           if (data.stats) setStats(data.stats);
+          if (Array.isArray(data.todayFollowUpLeads)) {
+            setTodayFollowUpLeads(data.todayFollowUpLeads);
+          }
         }
       } catch (err: unknown) {
         if ((err as { name?: string })?.name !== "AbortError") {
@@ -213,6 +230,51 @@ export default function AgentPage() {
       controller.abort();
     };
   }, [currentUser, activeTab, todayDate, startDate, endDate, isManualDateFilter, debouncedSearch, refreshTrigger]);
+
+  // Trigger browser push notification for today's scheduled follow-ups
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    setNotifPermission(Notification.permission);
+
+    if (!todayDate || todayFollowUpLeads.length === 0) return;
+
+    const storageKey = `eod_followup_notified_${todayDate}`;
+    if (Notification.permission === "granted" && !localStorage.getItem(storageKey)) {
+      const previewNames = todayFollowUpLeads
+        .slice(0, 3)
+        .map((f) => `${f.clientName}${f.followUpTime ? ` (${f.followUpTime})` : ""}`)
+        .join(", ");
+      const extra =
+        todayFollowUpLeads.length > 3 ? ` +${todayFollowUpLeads.length - 3} more` : "";
+      new Notification(`EOD Follow-up Alert (${todayFollowUpLeads.length} Today)`, {
+        body: `Scheduled follow-ups for today: ${previewNames}${extra}`,
+        icon: "/icon.svg",
+      });
+      localStorage.setItem(storageKey, "1");
+    }
+  }, [todayDate, todayFollowUpLeads]);
+
+  const handleEnableNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      alert("Your browser does not support desktop notifications.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === "granted" && todayFollowUpLeads.length > 0) {
+      const previewNames = todayFollowUpLeads
+        .slice(0, 3)
+        .map((f) => `${f.clientName}${f.followUpTime ? ` (${f.followUpTime})` : ""}`)
+        .join(", ");
+      new Notification(`EOD Follow-up Alert (${todayFollowUpLeads.length} Today)`, {
+        body: `Scheduled follow-ups for today: ${previewNames}`,
+        icon: "/icon.svg",
+      });
+      if (todayDate) {
+        localStorage.setItem(`eod_followup_notified_${todayDate}`, "1");
+      }
+    }
+  };
 
   const applyPresetRange = (preset: "today" | "7days" | "month" | "all") => {
     const today = todayDate || new Date().toISOString().split("T")[0];
@@ -559,6 +621,83 @@ export default function AgentPage() {
             </span>
           </div>
         </div>
+
+        {/* Today's Follow-up Alert & Push Notification Banner */}
+        {todayFollowUpLeads.length > 0 && !dismissedFollowUpAlert && (
+          <div className="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 shadow-xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
+                  <ClockIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-extrabold text-amber-950">
+                      Today&apos;s Scheduled Follow-up Alert ({todayFollowUpLeads.length})
+                    </span>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">
+                      Due Today: {todayDate}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {todayFollowUpLeads.slice(0, 5).map((f) => (
+                      <span
+                        key={f.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-xs font-semibold text-amber-950"
+                      >
+                        <span>{f.clientName}</span>
+                        <span className="font-mono text-[11px] text-amber-700">({f.clientPhone})</span>
+                        {f.followUpTime && (
+                          <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                            {f.followUpTime}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                    {todayFollowUpLeads.length > 5 && (
+                      <span className="text-xs font-bold text-amber-800 self-center">
+                        +{todayFollowUpLeads.length - 5} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {notifPermission !== "granted" && (
+                  <button
+                    type="button"
+                    onClick={handleEnableNotifications}
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+                  >
+                    Enable Push Alerts
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("followups");
+                    if (todayDate) {
+                      setIsManualDateFilter(true);
+                      setStartDate(todayDate);
+                      setEndDate(todayDate);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition"
+                >
+                  View Follow-ups
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedFollowUpAlert(true)}
+                  className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold transition"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Tab & Date Range Toolbar */}
         <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 mb-4 p-3.5 sm:p-4">
@@ -953,6 +1092,14 @@ export default function AgentPage() {
                       </td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap sticky right-0 bg-white/95 backdrop-blur-xs border-l border-gray-200 z-10 shadow-xs">
                         <div className="flex items-center justify-end gap-1.5">
+                          {lead.lastUpdatedDate && (
+                            <span
+                              title={`Last updated on ${lead.lastUpdatedDate}`}
+                              className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            >
+                              Updated{lead.lastUpdatedDate === todayDate ? " Today" : ` • ${lead.lastUpdatedDate}`}
+                            </span>
+                          )}
                           <button
                             onClick={() => openEditModal(lead)}
                             title="Edit Lead Entry"

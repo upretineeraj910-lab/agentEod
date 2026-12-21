@@ -92,6 +92,8 @@ export async function PUT(
 
     if (status) lead.status = status.trim();
     if (remarks !== undefined) lead.remarks = remarks.trim();
+    lead.lastActivityDate = today;
+    lead.lastUpdatedDate = today;
 
     await lead.save();
 
