@@ -55,6 +55,10 @@ interface UserSession {
   name: string;
   email: string;
   role: "admin" | "manager" | "agent";
+  manager?: {
+    name?: string;
+    email?: string;
+  } | null;
 }
 
 function getCurrentMonthRange(): { start: string; end: string } {
@@ -540,9 +544,15 @@ export default function AgentPage() {
                 Daily Sales & EOD Portal
               </h1>
             </div>
-            <p className="mt-1 text-xs sm:text-sm text-gray-500">
-              Active Date: <span className="font-semibold text-gray-800">{todayDate}</span> | Same-day lead submission and follow-up management.
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-gray-500">
+              <span>
+                Active Date: <span className="font-semibold text-gray-800">{todayDate}</span>
+              </span>
+              <span className="text-gray-300">|</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold">
+                TL / Manager: {currentUser.manager?.name || "Unassigned"}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1190,9 +1200,16 @@ export default function AgentPage() {
                   Update customer requirement, login dispatch status, and loan disbursal details.
                 </p>
               </div>
-              <span className="text-xs bg-indigo-100 text-indigo-800 font-bold px-3 py-1 rounded-full shrink-0">
-                Date: {todayDate}
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {currentUser.manager?.name && (
+                  <span className="text-xs bg-slate-100 text-slate-700 border border-slate-200 font-semibold px-2.5 py-1 rounded-full">
+                    TL: {currentUser.manager.name}
+                  </span>
+                )}
+                <span className="text-xs bg-indigo-100 text-indigo-800 font-bold px-3 py-1 rounded-full">
+                  Date: {todayDate}
+                </span>
+              </div>
             </div>
 
             {formError && (
