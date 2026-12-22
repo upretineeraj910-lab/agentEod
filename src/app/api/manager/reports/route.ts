@@ -3,6 +3,7 @@ import { getCurrentUser, getTodayDateString } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Lead from "@/models/Lead";
 import User from "@/models/User";
+import { buildLeadFilterClauses, combineAndClauses } from "@/lib/query-builders";
 
 export async function GET(request: NextRequest) {
   try {
@@ -40,48 +41,18 @@ export async function GET(request: NextRequest) {
       andClauses.push({ agentId: { $in: agentIds } });
     }
 
-    let dateFilter: unknown = null;
-    if (startDate && endDate) {
-      dateFilter = startDate === endDate ? startDate : { $gte: startDate, $lte: endDate };
-    } else if (startDate) {
-      dateFilter = { $gte: startDate };
-    } else if (endDate) {
-      dateFilter = { $lte: endDate };
-    } else if (date) {
-      dateFilter = date;
-    }
+    andClauses.push(
+      ...buildLeadFilterClauses({
+        date,
+        startDate,
+        endDate,
+        disbursedOnly,
+        followUpOnly,
+        search,
+      })
+    );
 
-    if (disbursedOnly) {
-      andClauses.push({ $or: [{ isDisbursed: true }, { status: "Disbursed" }] });
-      if (dateFilter) {
-        andClauses.push({ $or: [{ disbursedDate: dateFilter }, { date: dateFilter }] });
-      }
-    } else if (followUpOnly) {
-      if (dateFilter) {
-        andClauses.push({ followUpDate: dateFilter });
-      } else {
-        andClauses.push({ followUpDate: { $ne: null } });
-      }
-    } else if (dateFilter) {
-      andClauses.push({
-        $or: [{ date: dateFilter }, { lastActivityDate: dateFilter }],
-      });
-    }
-
-    if (search) {
-      andClauses.push({
-        $or: [
-          { clientName: { $regex: search, $options: "i" } },
-          { clientPhone: { $regex: search, $options: "i" } },
-          { company: { $regex: search, $options: "i" } },
-          { requirement: { $regex: search, $options: "i" } },
-          { bankName: { $regex: search, $options: "i" } },
-          { disbursedBank: { $regex: search, $options: "i" } },
-        ],
-      });
-    }
-
-    const query = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
+    const query = combineAndClauses(andClauses);
 
     const leads = await Lead.find(query)
       .populate("agentId", "name email phone")

@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import Lead from "@/models/Lead";
 import User from "@/models/User";
 import { inferManagerLocation } from "@/lib/utils";
+import { buildLeadFilterClauses, combineAndClauses } from "@/lib/query-builders";
 
 export async function GET(request: NextRequest) {
   try {
@@ -114,57 +115,22 @@ export async function GET(request: NextRequest) {
       andClauses.push({ agentId: { $in: allAgents.map((a) => a._id) } });
     }
 
-    let dateFilter: unknown = null;
-    if (startDate && endDate) {
-      dateFilter = startDate === endDate ? startDate : { $gte: startDate, $lte: endDate };
-    } else if (startDate) {
-      dateFilter = { $gte: startDate };
-    } else if (endDate) {
-      dateFilter = { $lte: endDate };
-    } else if (date) {
-      dateFilter = date;
-    }
+    andClauses.push(
+      ...buildLeadFilterClauses({
+        date,
+        startDate,
+        endDate,
+        disbursedOnly,
+        followUpOnly,
+        search,
+      })
+    );
 
-    if (disbursedOnly) {
-      andClauses.push({ $or: [{ isDisbursed: true }, { status: "Disbursed" }] });
-      if (dateFilter) {
-        andClauses.push({ $or: [{ disbursedDate: dateFilter }, { date: dateFilter }] });
-      }
-    } else if (followUpOnly) {
-      if (dateFilter) {
-        andClauses.push({ followUpDate: dateFilter });
-      } else {
-        andClauses.push({ followUpDate: { $ne: null } });
-      }
-    } else if (dateFilter) {
-      andClauses.push({
-        $or: [{ date: dateFilter }, { lastActivityDate: dateFilter }],
-      });
-    }
-
-    if (search) {
-      andClauses.push({
-        $or: [
-          { clientName: { $regex: search, $options: "i" } },
-          { clientPhone: { $regex: search, $options: "i" } },
-          { company: { $regex: search, $options: "i" } },
-          { requirement: { $regex: search, $options: "i" } },
-          { bankName: { $regex: search, $options: "i" } },
-          { disbursedBank: { $regex: search, $options: "i" } },
-        ],
-      });
-    }
-
-    const query =
-      andClauses.length > 1
-        ? { $and: andClauses }
-        : andClauses.length === 1
-        ? andClauses[0]
-        : {};
+    const query = combineAndClauses(andClauses);
 
     const leads = await Lead.find(query)
-      .populate("agentId", "name email phone managerId")
-      .populate("managerId", "name email")
+      .populate("agentId", "name email phone managerId location")
+      .populate("managerId", "name email location")
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
@@ -220,6 +186,7 @@ export async function GET(request: NextRequest) {
         agentName: string;
         agentEmail: string;
         agentPhone: string;
+        managerId: string | null;
         managerName: string;
         location: string;
         leadsCount: number;
@@ -231,12 +198,18 @@ export async function GET(request: NextRequest) {
     > = {};
 
     for (const a of allAgents) {
-      const mName = (a.managerId as unknown as { name?: string })?.name || "Unassigned";
+      const mgr = a.managerId as unknown as {
+        _id?: { toString(): string };
+        name?: string;
+      } | null;
+      const mId = mgr?._id?.toString() || (a.managerId ? a.managerId.toString() : null);
+      const mName = mgr?.name || "Unassigned";
       agentMap[a._id.toString()] = {
         agentId: a._id.toString(),
         agentName: a.name,
         agentEmail: a.email || "",
         agentPhone: a.phone || "",
+        managerId: mId,
         managerName: mName,
         location: a.resolvedLocation,
         leadsCount: 0,
@@ -325,11 +298,26 @@ export async function GET(request: NextRequest) {
           _id?: unknown;
           name?: string;
           phone?: string;
+          managerId?: { toString(): string } | string;
+          location?: string;
         } | null;
         const managerData = l.managerId as unknown as {
-          _id?: unknown;
+          _id?: { toString(): string };
           name?: string;
+          location?: string;
         } | null;
+
+        const resolvedManagerId =
+          managerData?._id?.toString() ||
+          agentData?.managerId?.toString() ||
+          null;
+        const resolvedLocation = managerData?.name
+          ? inferManagerLocation(managerData.name, managerData.location)
+          : agentData?.location &&
+            agentData.location.trim() &&
+            agentData.location.trim() !== "Other"
+          ? agentData.location.trim()
+          : "Noida";
 
         return {
           id: l._id.toString(),
@@ -351,7 +339,9 @@ export async function GET(request: NextRequest) {
           status: l.status,
           remarks: l.remarks || "",
           agentName: agentData?.name || "Unknown Agent",
+          managerId: resolvedManagerId,
           managerName: managerData?.name || "Unassigned",
+          location: resolvedLocation,
           createdAt: l.createdAt,
         };
       }),
