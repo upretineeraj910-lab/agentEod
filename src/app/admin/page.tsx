@@ -88,10 +88,13 @@ export default function AdminPage() {
 
   // Initialize calendar month range on client only (Next.js 16 cacheComponents safe)
   useEffect(() => {
-    const range = getCurrentMonthRange();
-    setMonthRange(range);
-    setStartDate(range.start);
-    setEndDate(range.end);
+    const timer = setTimeout(() => {
+      const range = getCurrentMonthRange();
+      setMonthRange(range);
+      setStartDate(range.start);
+      setEndDate(range.end);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // Debounce search input (300ms)

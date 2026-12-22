@@ -103,10 +103,13 @@ export default function ManagerPage() {
 
   // Initialize calendar month range on client only
   useEffect(() => {
-    const range = getCurrentMonthRange();
-    setMonthRange(range);
-    setStartDate(range.start);
-    setEndDate(range.end);
+    const timer = setTimeout(() => {
+      const range = getCurrentMonthRange();
+      setMonthRange(range);
+      setStartDate(range.start);
+      setEndDate(range.end);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // Debounce search

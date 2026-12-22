@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { LeadRecord } from "@/types/eod";
 import { CheckCircleIcon, XCircleIcon } from "@/components/Icons";
 
 interface LeadFormModalProps {
-  isOpen: boolean;
   editingLead: LeadRecord | null;
   todayDate: string;
   managerName?: string;
@@ -14,73 +13,39 @@ interface LeadFormModalProps {
 }
 
 export default function LeadFormModal({
-  isOpen,
   editingLead,
   todayDate,
   managerName,
   onClose,
   onSaved,
 }: LeadFormModalProps) {
-  const [clientName, setClientName] = useState("");
-  const [clientPhone, setClientPhone] = useState("");
-  const [company, setCompany] = useState("");
-  const [salary, setSalary] = useState("");
-  const [requirement, setRequirement] = useState("");
-  const [status, setStatus] = useState("In Discussion");
-  const [isSentForLogin, setIsSentForLogin] = useState(false);
-  const [bankName, setBankName] = useState("");
-  const [loginAmount, setLoginAmount] = useState("");
-  const [isDisbursed, setIsDisbursed] = useState(false);
-  const [disbursedBank, setDisbursedBank] = useState("");
-  const [disbursedAmount, setDisbursedAmount] = useState("");
-  const [followUpDate, setFollowUpDate] = useState("");
-  const [followUpTime, setFollowUpTime] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [clientName, setClientName] = useState(editingLead?.clientName || "");
+  const [clientPhone, setClientPhone] = useState(editingLead?.clientPhone || "");
+  const [company, setCompany] = useState(editingLead?.company || "");
+  const [salary, setSalary] = useState(
+    editingLead?.salary ? String(editingLead.salary) : ""
+  );
+  const [requirement, setRequirement] = useState(editingLead?.requirement || "");
+  const [status, setStatus] = useState(editingLead?.status || "In Discussion");
+  const [isSentForLogin, setIsSentForLogin] = useState(
+    editingLead?.isSentForLogin || false
+  );
+  const [bankName, setBankName] = useState(editingLead?.bankName || "");
+  const [loginAmount, setLoginAmount] = useState(
+    editingLead?.loginAmount ? String(editingLead.loginAmount) : ""
+  );
+  const [isDisbursed, setIsDisbursed] = useState(editingLead?.isDisbursed || false);
+  const [disbursedBank, setDisbursedBank] = useState(
+    editingLead?.disbursedBank || ""
+  );
+  const [disbursedAmount, setDisbursedAmount] = useState(
+    editingLead?.disbursedAmount ? String(editingLead.disbursedAmount) : ""
+  );
+  const [followUpDate, setFollowUpDate] = useState(editingLead?.followUpDate || "");
+  const [followUpTime, setFollowUpTime] = useState(editingLead?.followUpTime || "");
+  const [remarks, setRemarks] = useState(editingLead?.remarks || "");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Sync form fields when modal opens or editingLead changes
-  useEffect(() => {
-    if (!isOpen) return;
-    setFormError(null);
-    if (editingLead) {
-      setClientName(editingLead.clientName);
-      setClientPhone(editingLead.clientPhone);
-      setCompany(editingLead.company);
-      setSalary(String(editingLead.salary || ""));
-      setRequirement(editingLead.requirement);
-      setStatus(editingLead.status || "In Discussion");
-      setIsSentForLogin(editingLead.isSentForLogin);
-      setBankName(editingLead.bankName || "");
-      setLoginAmount(editingLead.loginAmount ? String(editingLead.loginAmount) : "");
-      setIsDisbursed(editingLead.isDisbursed);
-      setDisbursedBank(editingLead.disbursedBank || "");
-      setDisbursedAmount(
-        editingLead.disbursedAmount ? String(editingLead.disbursedAmount) : ""
-      );
-      setFollowUpDate(editingLead.followUpDate || "");
-      setFollowUpTime(editingLead.followUpTime || "");
-      setRemarks(editingLead.remarks || "");
-    } else {
-      setClientName("");
-      setClientPhone("");
-      setCompany("");
-      setSalary("");
-      setRequirement("");
-      setStatus("In Discussion");
-      setIsSentForLogin(false);
-      setBankName("");
-      setLoginAmount("");
-      setIsDisbursed(false);
-      setDisbursedBank("");
-      setDisbursedAmount("");
-      setFollowUpDate("");
-      setFollowUpTime("");
-      setRemarks("");
-    }
-  }, [isOpen, editingLead]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

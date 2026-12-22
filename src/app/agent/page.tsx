@@ -87,10 +87,13 @@ export default function AgentPage() {
 
   // Initialize calendar month range on client only
   useEffect(() => {
-    const range = getCurrentMonthRange();
-    setMonthRange(range);
-    setStartDate(range.start);
-    setEndDate(range.end);
+    const timer = setTimeout(() => {
+      const range = getCurrentMonthRange();
+      setMonthRange(range);
+      setStartDate(range.start);
+      setEndDate(range.end);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // Debounce search
@@ -415,14 +418,16 @@ export default function AgentPage() {
       />
 
       {/* Add / Edit Modal */}
-      <LeadFormModal
-        isOpen={isModalOpen}
-        editingLead={editingLead}
-        todayDate={todayDate}
-        managerName={currentUser.manager?.name}
-        onClose={() => setIsModalOpen(false)}
-        onSaved={() => setRefreshTrigger((prev) => prev + 1)}
-      />
+      {isModalOpen && (
+        <LeadFormModal
+          key={editingLead?.id ?? "new"}
+          editingLead={editingLead}
+          todayDate={todayDate}
+          managerName={currentUser.manager?.name}
+          onClose={() => setIsModalOpen(false)}
+          onSaved={() => setRefreshTrigger((prev) => prev + 1)}
+        />
+      )}
     </DashboardShell>
   );
 }
