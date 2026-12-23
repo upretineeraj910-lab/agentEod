@@ -7,6 +7,10 @@ export interface LeadFilterOptions {
   search?: string | null;
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Builds MongoDB filter clauses for date range, pipeline flags, and search
  * without $or key collisions.
@@ -36,19 +40,26 @@ export function buildLeadFilterClauses(
   } else if (followUpOnly) {
     clauses.push({ followUpDate: dateFilter ?? { $ne: null } });
   } else if (dateFilter) {
-    clauses.push({ $or: [{ date: dateFilter }, { lastActivityDate: dateFilter }] });
+    clauses.push({
+      $or: [
+        { date: dateFilter },
+        { lastActivityDate: dateFilter },
+        { disbursedDate: dateFilter },
+      ],
+    });
   }
 
   const cleanSearch = search?.trim();
   if (cleanSearch) {
+    const safeSearch = escapeRegex(cleanSearch);
     clauses.push({
       $or: [
-        { clientName: { $regex: cleanSearch, $options: "i" } },
-        { clientPhone: { $regex: cleanSearch, $options: "i" } },
-        { company: { $regex: cleanSearch, $options: "i" } },
-        { requirement: { $regex: cleanSearch, $options: "i" } },
-        { bankName: { $regex: cleanSearch, $options: "i" } },
-        { disbursedBank: { $regex: cleanSearch, $options: "i" } },
+        { clientName: { $regex: safeSearch, $options: "i" } },
+        { clientPhone: { $regex: safeSearch, $options: "i" } },
+        { company: { $regex: safeSearch, $options: "i" } },
+        { requirement: { $regex: safeSearch, $options: "i" } },
+        { bankName: { $regex: safeSearch, $options: "i" } },
+        { disbursedBank: { $regex: safeSearch, $options: "i" } },
       ],
     });
   }

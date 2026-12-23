@@ -19,7 +19,12 @@ import {
   ClockIcon,
   PlusIcon,
 } from "@/components/Icons";
-import { formatINR, getCurrentMonthRange } from "@/lib/utils";
+import {
+  formatINR,
+  getCurrentMonthRange,
+  getLast7DaysRange,
+  getTodayIST,
+} from "@/lib/utils";
 import {
   UserSession,
   LeadRecord,
@@ -51,6 +56,8 @@ export default function AgentPage() {
   const [activeTab, setActiveTab] = useState<AgentTab>("all");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [followUpLeads, setFollowUpLeads] = useState<LeadRecord[]>([]);
+  const [followUpLoadedKey, setFollowUpLoadedKey] = useState<string>("");
   const [todayDate, setTodayDate] = useState<string>("");
   const [todayFollowUpsList, setTodayFollowUpsList] = useState<TodayFollowUpItem[]>([]);
   const [dismissedFollowUpBanner, setDismissedFollowUpBanner] = useState<boolean>(false);
@@ -69,6 +76,7 @@ export default function AgentPage() {
   const [endDate, setEndDate] = useState<string>("");
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [monthRange, setMonthRange] = useState<{ start: string; end: string } | null>(null);
+  const [sevenDaysRange, setSevenDaysRange] = useState<{ start: string; end: string } | null>(null);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
@@ -90,6 +98,7 @@ export default function AgentPage() {
     const timer = setTimeout(() => {
       const range = getCurrentMonthRange();
       setMonthRange(range);
+      setSevenDaysRange(getLast7DaysRange());
       setStartDate(range.start);
       setEndDate(range.end);
     }, 0);
@@ -132,7 +141,7 @@ export default function AgentPage() {
   const isSearchingAllByDefault =
     debouncedSearch.length > 0 && !isManualDateFilter;
 
-  // Fetch Leads
+  // Fetch Leads (full period set so KPIs & sidebar badges stay consistent across tabs)
   useEffect(() => {
     if (!currentUser || !monthRange) return;
     const controller = new AbortController();
@@ -144,8 +153,6 @@ export default function AgentPage() {
           if (startDate) params.append("startDate", startDate);
           if (endDate) params.append("endDate", endDate);
         }
-        if (activeTab === "disbursed") params.append("disbursedOnly", "true");
-        if (activeTab === "followups") params.append("followUpOnly", "true");
         if (debouncedSearch) params.append("search", debouncedSearch);
 
         const res = await fetch(`/api/agent/leads?${params.toString()}`, {
@@ -189,9 +196,55 @@ export default function AgentPage() {
     startDate,
     endDate,
     isSearchingAllByDefault,
-    activeTab,
     debouncedSearch,
     refreshTrigger,
+  ]);
+
+  const followUpQueryKey = `${isSearchingAllByDefault ? "" : startDate}|${
+    isSearchingAllByDefault ? "" : endDate
+  }|${debouncedSearch}|${refreshTrigger}`;
+
+  // Fetch Follow-ups Queue separately so KPIs & sidebar badges stay consistent
+  useEffect(() => {
+    if (!currentUser || !monthRange || activeTab !== "followups") return;
+    const controller = new AbortController();
+
+    async function loadFollowUps() {
+      try {
+        const params = new URLSearchParams();
+        if (!isSearchingAllByDefault) {
+          if (startDate) params.append("startDate", startDate);
+          if (endDate) params.append("endDate", endDate);
+        }
+        if (debouncedSearch) params.append("search", debouncedSearch);
+        params.append("followUpOnly", "true");
+
+        const res = await fetch(`/api/agent/leads?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!controller.signal.aborted && res.ok) {
+          setFollowUpLeads(data.leads || []);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") console.error(err);
+      } finally {
+        if (!controller.signal.aborted) setFollowUpLoadedKey(followUpQueryKey);
+      }
+    }
+
+    loadFollowUps();
+    return () => controller.abort();
+  }, [
+    currentUser,
+    monthRange,
+    activeTab,
+    startDate,
+    endDate,
+    isSearchingAllByDefault,
+    debouncedSearch,
+    refreshTrigger,
+    followUpQueryKey,
   ]);
 
   // Browser Push Notification for today's follow-ups
@@ -232,21 +285,21 @@ export default function AgentPage() {
   };
 
   const handlePreset = (preset: "today" | "7days" | "month" | "all") => {
-    if (preset === "today" && todayDate) {
-      setStartDate(todayDate);
-      setEndDate(todayDate);
+    if (preset === "today") {
+      const today = todayDate || getTodayIST();
+      setStartDate(today);
+      setEndDate(today);
       setIsManualDateFilter(true);
     } else if (preset === "7days") {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 6);
-      setStartDate(start.toISOString().split("T")[0]);
-      setEndDate(end.toISOString().split("T")[0]);
+      const range = sevenDaysRange || getLast7DaysRange();
+      setSevenDaysRange(range);
+      setStartDate(range.start);
+      setEndDate(range.end);
       setIsManualDateFilter(true);
     } else if (preset === "month" && monthRange) {
       setStartDate(monthRange.start);
       setEndDate(monthRange.end);
-      setIsManualDateFilter(false);
+      setIsManualDateFilter(debouncedSearch.length > 0);
     } else if (preset === "all") {
       setStartDate("");
       setEndDate("");
@@ -264,8 +317,23 @@ export default function AgentPage() {
     );
   }
 
+  const is7DaysActive =
+    !!sevenDaysRange &&
+    startDate === sevenDaysRange.start &&
+    endDate === sevenDaysRange.end;
+
   const isCurrentMonthActive =
     !!monthRange && startDate === monthRange.start && endDate === monthRange.end;
+
+  const displayedLeads =
+    activeTab === "disbursed"
+      ? leads.filter((l) => l.isDisbursed || l.status === "Disbursed")
+      : activeTab === "followups"
+      ? followUpLeads
+      : leads;
+
+  const isTableLoading =
+    loading || (activeTab === "followups" && followUpLoadedKey !== followUpQueryKey);
 
   const navItems: NavItem[] = [
     {
@@ -380,15 +448,21 @@ export default function AgentPage() {
           setIsManualDateFilter(true);
         }}
         todayDate={todayDate}
+        is7DaysActive={is7DaysActive}
         isCurrentMonthActive={isCurrentMonthActive}
         isSearchingAllByDefault={isSearchingAllByDefault}
         onPreset={handlePreset}
+        hasExtraClear={searchQuery.trim().length > 0}
+        onClearExtra={() => {
+          setSearchQuery("");
+          setDebouncedSearch("");
+        }}
       />
 
       {/* Leads Table */}
       <AgentLeadsTable
-        leads={leads}
-        loading={loading}
+        leads={displayedLeads}
+        loading={isTableLoading}
         todayDate={todayDate}
         onEdit={(lead) => {
           setEditingLead(lead);

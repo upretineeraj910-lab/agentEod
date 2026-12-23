@@ -23,11 +23,30 @@ export function inferManagerLocation(name: string, currentLocation?: string | nu
   return "Noida";
 }
 
+export function getTodayIST(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+export function getLast7DaysRange(): { start: string; end: string } {
+  const end = getTodayIST();
+  const [year, month, day] = end.split("-").map(Number);
+  const startDate = new Date(Date.UTC(year, month - 1, day - 6));
+  return {
+    start: startDate.toISOString().split("T")[0],
+    end,
+  };
+}
+
 export function getCurrentMonthRange(): { start: string; end: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+  const today = getTodayIST();
+  const [year, monthNum] = today.split("-").map(Number);
+  const month = String(monthNum).padStart(2, "0");
+  const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
   return {
     start: `${year}-${month}-01`,
     end: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,

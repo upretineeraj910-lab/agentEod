@@ -79,17 +79,22 @@ export async function GET(request: NextRequest) {
         name?: string;
         location?: string;
       } | null;
-      const resolvedLocation =
+      const agentOwnLocation =
         a.location && a.location.trim() && a.location.trim() !== "Other"
           ? a.location.trim()
-          : mgr?.name
-          ? inferManagerLocation(mgr.name, mgr.location)
-          : "Noida";
+          : null;
+      const resolvedLocation = mgr?.name
+        ? inferManagerLocation(mgr.name, agentOwnLocation || mgr.location)
+        : agentOwnLocation || "Noida";
       return {
         ...a,
         resolvedLocation,
       };
     });
+
+    const agentLocationMap = new Map(
+      agentsWithLocation.map((a) => [a._id.toString(), a.resolvedLocation])
+    );
 
     const allAgents = locationFilter
       ? agentsWithLocation.filter(
@@ -99,9 +104,11 @@ export async function GET(request: NextRequest) {
 
     // Build lead query using $and so date range, location, tab filters, and search combine cleanly
     const andClauses: Record<string, unknown>[] = [];
+    let scopeFilter: Record<string, unknown> = {};
 
     if (agentId) {
-      andClauses.push({ agentId });
+      scopeFilter = { agentId };
+      andClauses.push(scopeFilter);
     } else if (managerId) {
       const teamAgentIds = allAgents
         .filter((a) => {
@@ -110,9 +117,11 @@ export async function GET(request: NextRequest) {
         })
         .map((a) => a._id);
 
-      andClauses.push({ agentId: { $in: teamAgentIds } });
+      scopeFilter = { agentId: { $in: teamAgentIds } };
+      andClauses.push(scopeFilter);
     } else if (locationFilter) {
-      andClauses.push({ agentId: { $in: allAgents.map((a) => a._id) } });
+      scopeFilter = { agentId: { $in: allAgents.map((a) => a._id) } };
+      andClauses.push(scopeFilter);
     }
 
     andClauses.push(
@@ -128,18 +137,20 @@ export async function GET(request: NextRequest) {
 
     const query = combineAndClauses(andClauses);
 
-    const leads = await Lead.find(query)
-      .populate("agentId", "name email phone managerId location")
-      .populate("managerId", "name email location")
-      .sort({ date: -1, createdAt: -1 })
-      .lean();
+    const [leads, todayFollowUpsCount] = await Promise.all([
+      Lead.find(query)
+        .populate("agentId", "name email phone managerId location")
+        .populate("managerId", "name email location")
+        .sort({ date: -1, createdAt: -1 })
+        .lean(),
+      Lead.countDocuments({ ...scopeFilter, followUpDate: today }),
+    ]);
 
     let totalLeads = 0;
     let totalLogins = 0;
     let totalLoginAmount = 0;
     let totalDisbursed = 0;
     let totalDisbursedAmount = 0;
-    let todayFollowUps = 0;
 
     // Structure Manager-wise aggregation
     const managerMap: Record<
@@ -237,10 +248,6 @@ export async function GET(request: NextRequest) {
         totalDisbursedAmount += disbAmount;
       }
 
-      if (l.followUpDate === today) {
-        todayFollowUps += 1;
-      }
-
       const agentObj = l.agentId as unknown as {
         _id?: { toString(): string };
         name?: string;
@@ -287,15 +294,21 @@ export async function GET(request: NextRequest) {
         totalLoginAmount,
         totalDisbursed,
         totalDisbursedAmount,
-        todayFollowUps,
+        todayFollowUps: todayFollowUpsCount,
         totalManagers: allManagers.length,
         totalAgents: allAgents.length,
       },
+      allManagers: managersWithLocation.map((m) => ({
+        id: m._id.toString(),
+        name: m.name,
+        email: m.email,
+        location: m.resolvedLocation,
+      })),
       managerTeams: Object.values(managerMap),
       agentPerformance: Object.values(agentMap),
       leads: leads.map((l) => {
         const agentData = l.agentId as unknown as {
-          _id?: unknown;
+          _id?: { toString(): string };
           name?: string;
           phone?: string;
           managerId?: { toString(): string } | string;
@@ -307,17 +320,20 @@ export async function GET(request: NextRequest) {
           location?: string;
         } | null;
 
+        const agentIdStr = agentData?._id?.toString();
         const resolvedManagerId =
           managerData?._id?.toString() ||
           agentData?.managerId?.toString() ||
           null;
-        const resolvedLocation = managerData?.name
-          ? inferManagerLocation(managerData.name, managerData.location)
-          : agentData?.location &&
-            agentData.location.trim() &&
-            agentData.location.trim() !== "Other"
-          ? agentData.location.trim()
-          : "Noida";
+        const resolvedLocation =
+          (agentIdStr && agentLocationMap.get(agentIdStr)) ||
+          (managerData?.name
+            ? inferManagerLocation(managerData.name, managerData.location)
+            : agentData?.location &&
+              agentData.location.trim() &&
+              agentData.location.trim() !== "Other"
+            ? agentData.location.trim()
+            : "Noida");
 
         return {
           id: l._id.toString(),

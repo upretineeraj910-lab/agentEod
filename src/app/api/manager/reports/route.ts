@@ -33,15 +33,13 @@ export async function GET(request: NextRequest) {
     const agentIds = agents.map((a) => a._id);
 
     // Build lead query using $and so date range, tab filters, and search combine cleanly
-    const andClauses: Record<string, unknown>[] = [];
+    const scopeFilter: Record<string, unknown> =
+      agentId && agentIds.some((id) => id.toString() === agentId)
+        ? { agentId }
+        : { agentId: { $in: agentIds } };
 
-    if (agentId && agentIds.some((id) => id.toString() === agentId)) {
-      andClauses.push({ agentId });
-    } else {
-      andClauses.push({ agentId: { $in: agentIds } });
-    }
-
-    andClauses.push(
+    const andClauses: Record<string, unknown>[] = [
+      scopeFilter,
       ...buildLeadFilterClauses({
         date,
         startDate,
@@ -49,15 +47,18 @@ export async function GET(request: NextRequest) {
         disbursedOnly,
         followUpOnly,
         search,
-      })
-    );
+      }),
+    ];
 
     const query = combineAndClauses(andClauses);
 
-    const leads = await Lead.find(query)
-      .populate("agentId", "name email phone")
-      .sort({ date: -1, createdAt: -1 })
-      .lean();
+    const [leads, todayFollowUpsCount] = await Promise.all([
+      Lead.find(query)
+        .populate("agentId", "name email phone")
+        .sort({ date: -1, createdAt: -1 })
+        .lean(),
+      Lead.countDocuments({ ...scopeFilter, followUpDate: today }),
+    ]);
 
     // Aggregate statistics
     let totalLeads = 0;
@@ -65,7 +66,6 @@ export async function GET(request: NextRequest) {
     let totalLoginAmount = 0;
     let totalDisbursed = 0;
     let totalDisbursedAmount = 0;
-    let todayFollowUps = 0;
 
     // Agent-wise aggregation map
     const agentSummaryMap: Record<
@@ -112,10 +112,6 @@ export async function GET(request: NextRequest) {
         totalDisbursedAmount += disbAmount;
       }
 
-      if (l.followUpDate === today) {
-        todayFollowUps += 1;
-      }
-
       const aId = (l.agentId as unknown as { _id?: { toString(): string } })?._id?.toString();
       if (aId && agentSummaryMap[aId]) {
         agentSummaryMap[aId].leadsCount += 1;
@@ -138,7 +134,7 @@ export async function GET(request: NextRequest) {
         totalLoginAmount,
         totalDisbursed,
         totalDisbursedAmount,
-        todayFollowUps,
+        todayFollowUps: todayFollowUpsCount,
         teamSize: agents.length,
       },
       agentSummaries: Object.values(agentSummaryMap),

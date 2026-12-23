@@ -24,6 +24,8 @@ import {
   formatINR,
   exportToCSV,
   getCurrentMonthRange,
+  getLast7DaysRange,
+  getTodayIST,
   inferManagerLocation,
   isDelhiManagerName,
 } from "@/lib/utils";
@@ -70,6 +72,7 @@ export default function AdminPage() {
   const [endDate, setEndDate] = useState<string>("");
   const [isManualDateFilter, setIsManualDateFilter] = useState<boolean>(false);
   const [monthRange, setMonthRange] = useState<{ start: string; end: string } | null>(null);
+  const [sevenDaysRange, setSevenDaysRange] = useState<{ start: string; end: string } | null>(null);
 
   const [locationFilter, setLocationFilter] = useState<"all" | BranchLocation>("all");
   const [selectedManagerId, setSelectedManagerId] = useState<string>("all");
@@ -91,6 +94,7 @@ export default function AdminPage() {
     const timer = setTimeout(() => {
       const range = getCurrentMonthRange();
       setMonthRange(range);
+      setSevenDaysRange(getLast7DaysRange());
       setStartDate(range.start);
       setEndDate(range.end);
     }, 0);
@@ -145,9 +149,9 @@ export default function AdminPage() {
           if (startDate) params.append("startDate", startDate);
           if (endDate) params.append("endDate", endDate);
         }
+        if (locationFilter !== "all") params.append("location", locationFilter);
         if (selectedManagerId !== "all") params.append("managerId", selectedManagerId);
         if (selectedAgentId !== "all") params.append("agentId", selectedAgentId);
-        if (activeTab === "disbursed") params.append("disbursedOnly", "true");
         if (debouncedSearch) params.append("search", debouncedSearch);
 
         const res = await fetch(`/api/admin/reports?${params.toString()}`, {
@@ -160,12 +164,14 @@ export default function AdminPage() {
           setManagersSummary(teams);
           setAgentsSummary(data.agentPerformance || []);
           setManagersList(
-            teams.map((tm) => ({
-              id: tm.managerId,
-              name: tm.managerName,
-              email: tm.managerEmail,
-              location: tm.location,
-            }))
+            Array.isArray(data.allManagers)
+              ? data.allManagers
+              : teams.map((tm) => ({
+                  id: tm.managerId,
+                  name: tm.managerName,
+                  email: tm.managerEmail,
+                  location: tm.location,
+                }))
           );
           if (data.summary) setStats(data.summary);
           if (data.today) setTodayDate(data.today);
@@ -185,9 +191,9 @@ export default function AdminPage() {
     startDate,
     endDate,
     isSearchingAllByDefault,
+    locationFilter,
     selectedManagerId,
     selectedAgentId,
-    activeTab,
     debouncedSearch,
     refreshTrigger,
   ]);
@@ -270,9 +276,12 @@ export default function AdminPage() {
       ...tm,
       location: inferManagerLocation(tm.managerName, tm.location),
     }));
-    if (locationFilter === "all") return normalized;
-    return normalized.filter((tm) => tm.location === locationFilter);
-  }, [managersSummary, locationFilter]);
+    return normalized.filter((tm) => {
+      if (locationFilter !== "all" && tm.location !== locationFilter) return false;
+      if (selectedManagerId !== "all" && tm.managerId !== selectedManagerId) return false;
+      return true;
+    });
+  }, [managersSummary, locationFilter, selectedManagerId]);
 
   const filteredAgentsSummary = useMemo(() => {
     const normalized = agentsSummary.map((ag) => ({
@@ -287,17 +296,33 @@ export default function AdminPage() {
   }, [agentsSummary, locationFilter, selectedManagerId]);
 
   const filteredUsers = useMemo(() => {
-    if (locationFilter === "all") return users;
     return users.filter((u) => {
-      const loc =
-        u.role === "manager"
-          ? inferManagerLocation(u.name, u.location)
-          : u.manager
-          ? inferManagerLocation(u.manager.name, u.location)
-          : u.location || "Noida";
-      return loc === locationFilter;
+      if (locationFilter !== "all") {
+        const loc =
+          u.role === "manager"
+            ? inferManagerLocation(u.name, u.location)
+            : u.manager
+            ? inferManagerLocation(u.manager.name, u.location)
+            : u.location || "Noida";
+        if (loc !== locationFilter) return false;
+      }
+      if (
+        selectedManagerId !== "all" &&
+        u.id !== selectedManagerId &&
+        u.manager?.id !== selectedManagerId
+      ) {
+        return false;
+      }
+      return true;
     });
-  }, [users, locationFilter]);
+  }, [users, locationFilter, selectedManagerId]);
+
+  const displayedLeads = useMemo(() => {
+    if (activeTab === "disbursed") {
+      return filteredLeads.filter((l) => l.isDisbursed || l.status === "Disbursed");
+    }
+    return filteredLeads;
+  }, [filteredLeads, activeTab]);
 
   // Handlers
   const handleLogout = async () => {
@@ -312,21 +337,21 @@ export default function AdminPage() {
   };
 
   const handlePreset = (preset: "today" | "7days" | "month" | "all") => {
-    if (preset === "today" && todayDate) {
-      setStartDate(todayDate);
-      setEndDate(todayDate);
+    if (preset === "today") {
+      const today = todayDate || getTodayIST();
+      setStartDate(today);
+      setEndDate(today);
       setIsManualDateFilter(true);
     } else if (preset === "7days") {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 6);
-      setStartDate(start.toISOString().split("T")[0]);
-      setEndDate(end.toISOString().split("T")[0]);
+      const range = sevenDaysRange || getLast7DaysRange();
+      setSevenDaysRange(range);
+      setStartDate(range.start);
+      setEndDate(range.end);
       setIsManualDateFilter(true);
     } else if (preset === "month" && monthRange) {
       setStartDate(monthRange.start);
       setEndDate(monthRange.end);
-      setIsManualDateFilter(false);
+      setIsManualDateFilter(debouncedSearch.length > 0);
     } else if (preset === "all") {
       setStartDate("");
       setEndDate("");
@@ -335,7 +360,7 @@ export default function AdminPage() {
   };
 
   const handleExportCSV = () => {
-    const dataToExport = filteredLeads.map((l) => ({
+    const dataToExport = displayedLeads.map((l) => ({
       Date: l.date,
       Location: l.location || "Noida",
       Agent: l.agentName,
@@ -441,6 +466,11 @@ export default function AdminPage() {
       ? ((stats.totalDisbursedAmount / stats.totalLoginAmount) * 100).toFixed(1)
       : "0.0";
 
+  const is7DaysActive =
+    !!sevenDaysRange &&
+    startDate === sevenDaysRange.start &&
+    endDate === sevenDaysRange.end;
+
   const isCurrentMonthActive =
     !!monthRange && startDate === monthRange.start && endDate === monthRange.end;
 
@@ -473,7 +503,13 @@ export default function AdminPage() {
       id: "users",
       label: "User Directory",
       icon: <ShieldIcon className="w-4 h-4 shrink-0" />,
-      count: usersLoaded ? filteredUsers.length : stats.totalManagers + stats.totalAgents + 1,
+      count: usersLoaded
+        ? filteredUsers.length
+        : selectedManagerId !== "all"
+        ? filteredAgentsSummary.length + 1
+        : locationFilter === "all"
+        ? stats.totalManagers + stats.totalAgents + 1
+        : stats.totalManagers + stats.totalAgents,
     },
   ];
 
@@ -575,18 +611,23 @@ export default function AdminPage() {
           setIsManualDateFilter(true);
         }}
         todayDate={todayDate}
+        is7DaysActive={is7DaysActive}
         isCurrentMonthActive={isCurrentMonthActive}
         isSearchingAllByDefault={isSearchingAllByDefault}
         onPreset={handlePreset}
         hasExtraClear={
           locationFilter !== "all" ||
           selectedManagerId !== "all" ||
-          selectedAgentId !== "all"
+          selectedAgentId !== "all" ||
+          searchQuery.trim().length > 0
         }
         onClearExtra={() => {
           setLocationFilter("all");
           setSelectedManagerId("all");
           setSelectedAgentId("all");
+          setSearchQuery("");
+          setDebouncedSearch("");
+          setEodStatusFilter("all");
         }}
       >
         <select
@@ -633,7 +674,7 @@ export default function AdminPage() {
       {/* Active Workspace Tab Content */}
       {(activeTab === "leads" || activeTab === "disbursed") && (
         <AdminLeadsTable
-          leads={filteredLeads}
+          leads={displayedLeads}
           loading={loading}
           isDisbursedTab={activeTab === "disbursed"}
           copiedPhoneId={copiedPhoneId}

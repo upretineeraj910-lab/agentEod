@@ -13,6 +13,7 @@ interface DateRangeToolbarProps {
   onStartDateChange: (value: string) => void;
   onEndDateChange: (value: string) => void;
   todayDate: string;
+  is7DaysActive?: boolean;
   isCurrentMonthActive: boolean;
   isSearchingAllByDefault: boolean;
   onPreset: (preset: "today" | "7days" | "month" | "all") => void;
@@ -31,6 +32,7 @@ export default function DateRangeToolbar({
   onStartDateChange,
   onEndDateChange,
   todayDate,
+  is7DaysActive = false,
   isCurrentMonthActive,
   isSearchingAllByDefault,
   onPreset,
@@ -79,7 +81,10 @@ export default function DateRangeToolbar({
             type="button"
             onClick={() => onPreset("today")}
             className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
-              startDate === todayDate && endDate === todayDate
+              Boolean(todayDate) &&
+              startDate === todayDate &&
+              endDate === todayDate &&
+              !isSearchingAllByDefault
                 ? "bg-indigo-600 text-white"
                 : "bg-slate-100 hover:bg-slate-200 text-slate-700"
             }`}
@@ -89,7 +94,11 @@ export default function DateRangeToolbar({
           <button
             type="button"
             onClick={() => onPreset("7days")}
-            className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+            className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
+              is7DaysActive && !isSearchingAllByDefault
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+            }`}
           >
             7D
           </button>
