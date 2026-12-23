@@ -110,36 +110,9 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  try {
-    const session = await getCurrentUser(request);
-    if (!session || session.role !== "agent") {
-      return NextResponse.json({ message: "Unauthorized. Agent access only." }, { status: 403 });
-    }
-
-    const { id } = await context.params;
-    await connectDB();
-
-    const lead = await Lead.findById(id);
-    if (!lead) {
-      return NextResponse.json({ message: "Lead not found." }, { status: 404 });
-    }
-
-    if (lead.agentId.toString() !== session.userId) {
-      return NextResponse.json({ message: "You do not have permission to delete this record." }, { status: 403 });
-    }
-
-    await Lead.findByIdAndDelete(id);
-
-    return NextResponse.json({ message: "Lead record deleted successfully." });
-  } catch (error) {
-    console.error("Agent delete lead error:", error);
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
-  }
+export async function DELETE() {
+  return NextResponse.json(
+    { message: "Agents are not allowed to delete leads." },
+    { status: 403 }
+  );
 }

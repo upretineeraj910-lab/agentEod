@@ -9,7 +9,6 @@ import {
   CalendarIcon,
   ClockIcon,
   EditIcon,
-  TrashIcon,
 } from "@/components/Icons";
 
 interface AgentLeadsTableProps {
@@ -17,7 +16,6 @@ interface AgentLeadsTableProps {
   loading: boolean;
   todayDate: string;
   onEdit: (lead: LeadRecord) => void;
-  onDelete: (lead: LeadRecord) => void;
 }
 
 export default function AgentLeadsTable({
@@ -25,7 +23,6 @@ export default function AgentLeadsTable({
   loading,
   todayDate,
   onEdit,
-  onDelete,
 }: AgentLeadsTableProps) {
   const displayDisbursedAmount = leads
     .filter((l) => l.isDisbursed)
@@ -188,14 +185,6 @@ export default function AgentLeadsTable({
                           className="p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded-lg transition-colors"
                         >
                           <EditIcon className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete(lead)}
-                          title="Delete Lead"
-                          className="p-1.5 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                        >
-                          <TrashIcon className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

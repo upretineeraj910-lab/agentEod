@@ -254,26 +254,6 @@ export default function AgentPage() {
     }
   };
 
-  const handleDelete = async (lead: LeadRecord) => {
-    if (!confirm(`Are you sure you want to delete lead: ${lead.clientName}?`)) {
-      return;
-    }
-    try {
-      const res = await fetch(`/api/agent/leads/${lead.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setRefreshTrigger((prev) => prev + 1);
-      } else {
-        const data = await res.json();
-        alert(data.message || "Failed to delete.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("An error occurred.");
-    }
-  };
-
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -414,7 +394,6 @@ export default function AgentPage() {
           setEditingLead(lead);
           setIsModalOpen(true);
         }}
-        onDelete={handleDelete}
       />
 
       {/* Add / Edit Modal */}
