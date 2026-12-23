@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { LogOutIcon, XCircleIcon } from "@/components/Icons";
+import { LockIcon, LogOutIcon, XCircleIcon } from "@/components/Icons";
+import ChangePasswordModal from "@/components/auth/ChangePasswordModal";
 import type { UserSession } from "@/types/eod";
 
 export interface NavItem {
@@ -40,6 +41,7 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const roleBadgeClass =
     user.role === "admin"
@@ -200,24 +202,49 @@ export default function DashboardShell({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setChangePasswordOpen(true);
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-medium text-slate-700 transition"
+                >
+                  <LockIcon className="w-3.5 h-3.5" />
+                  <span>Change Password</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-medium text-slate-700 transition"
+                >
+                  <LogOutIcon className="w-3.5 h-3.5" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setChangePasswordOpen(true)}
+                title="Change Password"
+                aria-label="Change Password"
+                className="w-full flex items-center justify-center p-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-600 transition"
+              >
+                <LockIcon className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={onLogout}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-medium text-slate-700 transition"
+                title={`Logout (${user.email})`}
+                aria-label="Logout"
+                className="w-full flex items-center justify-center p-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition"
               >
-                <LogOutIcon className="w-3.5 h-3.5" />
-                <span>Logout</span>
+                <LogOutIcon className="w-4 h-4" />
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onLogout}
-              title={`Logout (${user.email})`}
-              className="w-full flex items-center justify-center p-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition"
-            >
-              <LogOutIcon className="w-4 h-4" />
-            </button>
           )}
         </div>
       </aside>
@@ -275,6 +302,11 @@ export default function DashboardShell({
           {children}
         </main>
       </div>
+
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+      />
     </div>
   );
 }
