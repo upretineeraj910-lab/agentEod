@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ManagerOption, BranchLocation } from "@/types/eod";
-import { inferManagerLocation } from "@/lib/utils";
+import { inferManagerLocation, normalizeBranchLocation } from "@/lib/utils";
 import { XCircleIcon } from "@/components/Icons";
 
 interface CreateUserModalProps {
@@ -124,6 +124,7 @@ export default function CreateUserModal({
               >
                 <option value="Noida">Noida</option>
                 <option value="Delhi">Delhi</option>
+                <option value="Haridwar">Haridwar</option>
               </select>
             </div>
           </div>
@@ -141,7 +142,7 @@ export default function CreateUserModal({
                   const mgr = managers.find((m) => m.id === id);
                   if (mgr) {
                     const loc = inferManagerLocation(mgr.name, mgr.location);
-                    setNewLocation(loc === "Delhi" ? "Delhi" : "Noida");
+                    setNewLocation(normalizeBranchLocation(loc));
                   }
                 }}
                 required

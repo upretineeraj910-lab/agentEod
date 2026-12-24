@@ -1,5 +1,5 @@
 export type UserRole = "admin" | "manager" | "agent";
-export type BranchLocation = "Delhi" | "Noida";
+export type BranchLocation = "Delhi" | "Noida" | "Haridwar";
 
 export interface UserSession {
   userId: string;

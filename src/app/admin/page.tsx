@@ -25,6 +25,7 @@ import {
   exportToCSV,
   getCurrentMonthRange,
   getLast7DaysRange,
+  getNextBranchLocation,
   getTodayIST,
   inferManagerLocation,
   isDelhiManagerName,
@@ -435,7 +436,7 @@ export default function AdminPage() {
     userId: string,
     currentLocation: BranchLocation
   ) => {
-    const nextLocation: BranchLocation = currentLocation === "Delhi" ? "Noida" : "Delhi";
+    const nextLocation: BranchLocation = getNextBranchLocation(currentLocation);
     try {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
@@ -642,6 +643,8 @@ export default function AdminPage() {
           <option value="all">All Locations</option>
           <option value="Delhi">Delhi</option>
           <option value="Noida">Noida</option>
+          <option value="Haridwar">Haridwar</option>
+
         </select>
 
         <select

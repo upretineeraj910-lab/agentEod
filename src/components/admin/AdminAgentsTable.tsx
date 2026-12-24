@@ -3,7 +3,7 @@
 import React from "react";
 import { AgentPerformance } from "@/types/eod";
 import { DownloadIcon } from "@/components/Icons";
-import { formatINR } from "@/lib/utils";
+import { formatINR, getBranchBadgeClass } from "@/lib/utils";
 
 export type EodComplianceFilter = "all" | "updated" | "not_updated";
 
@@ -140,11 +140,9 @@ export default function AdminAgentsTable({
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-slate-900">{ag.agentName}</span>
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            ag.location === "Delhi"
-                              ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                              : "bg-teal-50 text-teal-700 border border-teal-200"
-                          }`}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${getBranchBadgeClass(
+                            ag.location
+                          )}`}
                         >
                           {ag.location}
                         </span>

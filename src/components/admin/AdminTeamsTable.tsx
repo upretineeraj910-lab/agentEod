@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ManagerTeamSummary } from "@/types/eod";
-import { formatINR } from "@/lib/utils";
+import { formatINR, getBranchBadgeClass } from "@/lib/utils";
 
 interface AdminTeamsTableProps {
   teams: ManagerTeamSummary[];
@@ -50,11 +50,9 @@ export default function AdminTeamsTable({
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-slate-900">{tm.managerName}</span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          tm.location === "Delhi"
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                            : "bg-teal-50 text-teal-700 border border-teal-200"
-                        }`}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${getBranchBadgeClass(
+                          tm.location
+                        )}`}
                       >
                         {tm.location}
                       </span>

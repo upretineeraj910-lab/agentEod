@@ -1,3 +1,30 @@
+import type { BranchLocation } from "@/types/eod";
+
+export const BRANCH_LOCATIONS: BranchLocation[] = ["Delhi", "Noida", "Haridwar"];
+
+export function normalizeBranchLocation(value?: string | null): BranchLocation {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === "delhi") return "Delhi";
+  if (normalized === "haridwar") return "Haridwar";
+  return "Noida";
+}
+
+export function getNextBranchLocation(current: BranchLocation): BranchLocation {
+  const idx = BRANCH_LOCATIONS.indexOf(current);
+  return BRANCH_LOCATIONS[(idx + 1) % BRANCH_LOCATIONS.length];
+}
+
+export function getBranchBadgeClass(location?: string | null): string {
+  const loc = normalizeBranchLocation(location);
+  if (loc === "Delhi") {
+    return "bg-indigo-50 text-indigo-700 border border-indigo-200";
+  }
+  if (loc === "Haridwar") {
+    return "bg-amber-50 text-amber-700 border border-amber-200";
+  }
+  return "bg-teal-50 text-teal-700 border border-teal-200";
+}
+
 export const DELHI_MANAGER_PATTERNS = [
   /^kavita\s*j[ay]+la/i,
   /^priyanka(\s+singh)?$/i,

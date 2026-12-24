@@ -3,6 +3,7 @@
 import React from "react";
 import { UserItem, BranchLocation } from "@/types/eod";
 import { ShieldIcon } from "@/components/Icons";
+import { getBranchBadgeClass, normalizeBranchLocation } from "@/lib/utils";
 
 interface AdminUsersTableProps {
   users: UserItem[];
@@ -23,7 +24,7 @@ export default function AdminUsersTable({
         <div>
           <h2 className="text-sm font-bold text-slate-900">User Directory &amp; Credentials</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Click location badge to switch Delhi / Noida, or toggle Active/Suspended status.
+            Click location badge to switch Delhi / Noida / Haridwar, or toggle Active/Suspended status.
           </p>
         </div>
         <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">
@@ -58,7 +59,7 @@ export default function AdminUsersTable({
               </tr>
             ) : (
               users.map((u) => {
-                const loc: BranchLocation = u.location === "Delhi" ? "Delhi" : "Noida";
+                const loc: BranchLocation = normalizeBranchLocation(u.location);
                 return (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4">
@@ -86,12 +87,10 @@ export default function AdminUsersTable({
                           <button
                             type="button"
                             onClick={() => onToggleUserLocation(u.id, loc)}
-                            title="Click to toggle Delhi / Noida"
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase cursor-pointer transition-colors ${
-                              loc === "Delhi"
-                                ? "bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100"
-                                : "bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100"
-                            }`}
+                            title="Click to switch Delhi / Noida / Haridwar"
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase cursor-pointer transition-colors hover:brightness-95 ${getBranchBadgeClass(
+                              loc
+                            )}`}
                           >
                             {loc}
                           </button>
